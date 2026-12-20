@@ -28,3 +28,6 @@ iosApp/build/
 iosApp/DerivedData/
 .gstack/
 release_dist/
+.claude/
+designviewer-ui.zip
+**/__pycache__/

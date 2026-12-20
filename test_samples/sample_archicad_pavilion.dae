@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+  <asset>
+    <contributor>
+      <authoring_tool>GRAPHISOFT Archicad 27</authoring_tool>
+    </contributor>
+    <unit name="meter" meter="1.0"/>
+    <up_axis>Z_UP</up_axis>
+  </asset>
+  <library_effects>
+    <effect id="eff_concrete">
+      <profile_COMMON>
+        <technique sid="common">
+          <phong>
+            <diffuse><color>0.82 0.81 0.78 1.0</color></diffuse>
+          </phong>
+        </technique>
+      </profile_COMMON>
+    </effect>
+    <effect id="eff_roof_zinc">
+      <profile_COMMON>
+        <technique sid="common">
+          <phong>
+            <diffuse><color>0.26 0.34 0.44 1.0</color></diffuse>
+          </phong>
+        </technique>
+      </profile_COMMON>
+    </effect>
+  </library_effects>
+  <library_materials>
+    <material id="mat_concrete" name="Concrete_Wall">
+      <instance_effect url="#eff_concrete"/>
+    </material>
+    <material id="mat_roof" name="Zinc_Roof">
+      <instance_effect url="#eff_roof_zinc"/>
+    </material>
+  </library_materials>
+  <library_geometries>
+    <geometry id="geom_slab" name="Floor_Slab">
+      <mesh>
+        <source id="slab_pos">
+          <float_array id="slab_pos_arr" count="12">
+            -4.0 -3.0 0.0
+             4.0 -3.0 0.0
+             4.0  3.0 0.0
+            -4.0  3.0 0.0
+          </float_array>
+          <technique_common>
+            <accessor source="#slab_pos_arr" count="4" stride="3">
+              <param name="X" type="float"/>
+              <param name="Y" type="float"/>
+              <param name="Z" type="float"/>
+            </accessor>
+          </technique_common>
+        </source>
+        <vertices id="slab_verts">
+          <input semantic="POSITION" source="#slab_pos"/>
+        </vertices>
+        <polylist material="ConcreteMat" count="1">
+          <input semantic="VERTEX" source="#slab_verts" offset="0"/>
+          <vcount>4</vcount>
+          <p>0 1 2 3</p>
+        </polylist>
+      </mesh>
+    </geometry>
+    <geometry id="geom_roof" name="Roof_Canopy">
+      <mesh>
+        <source id="roof_pos">
+          <float_array id="roof_pos_arr" count="12">
+            -4.2 -3.2 3.2
+             4.2 -3.2 3.2
+             4.2  3.2 3.8
+            -4.2  3.2 3.8
+          </float_array>
+          <technique_common>
+            <accessor source="#roof_pos_arr" count="4" stride="3">
+              <param name="X" type="float"/>
+              <param name="Y" type="float"/>
+              <param name="Z" type="float"/>
+            </accessor>
+          </technique_common>
+        </source>
+        <vertices id="roof_verts">
+          <input semantic="POSITION" source="#roof_pos"/>
+        </vertices>
+        <triangles material="RoofMat" count="2">
+          <input semantic="VERTEX" source="#roof_verts" offset="0"/>
+          <p>0 1 2 0 2 3</p>
+        </triangles>
+      </mesh>
+    </geometry>
+  </library_geometries>
+  <library_visual_scenes>
+    <visual_scene id="ArchicadScene" name="ArchicadScene">
+      <node id="node_slab" name="Concrete_Slab">
+        <instance_geometry url="#geom_slab">
+          <bind_material>
+            <technique_common>
+              <instance_material symbol="ConcreteMat" target="#mat_concrete"/>
+            </technique_common>
+          </bind_material>
+        </instance_geometry>
+      </node>
+      <node id="node_roof" name="Roof_Structure">
+        <translate>0 0 0.2</translate>
+        <instance_geometry url="#geom_roof">
+          <bind_material>
+            <technique_common>
+              <instance_material symbol="RoofMat" target="#mat_roof"/>
+            </technique_common>
+          </bind_material>
+        </instance_geometry>
+      </node>
+    </visual_scene>
+  </library_visual_scenes>
+  <scene>
+    <instance_visual_scene url="#ArchicadScene"/>
+  </scene>
+</COLLADA>
