@@ -72,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -113,6 +114,7 @@ import com.designviewer.app.ui.theme.DvShapes
 import com.designviewer.app.ui.theme.DvSpacing
 import com.designviewer.app.ui.theme.DvType
 import com.designviewer.app.ui.theme.LocalDvColors
+import com.designviewer.app.ui.testing.DvTestTags
 import com.designviewer.app.ui.theme.LocalDvMotion
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -396,7 +398,9 @@ fun FloatingLayersPanel(
     DvFloatingSurface(
         shape = DvShapes.panel,
         elevation = DvElevation.floatPrimary,
-        modifier = modifier.then(
+        modifier = modifier
+            .testTag(DvTestTags.LAYERS_PANEL)
+            .then(
             if (isCompactSheet) {
                 Modifier
                     .fillMaxWidth()
@@ -455,7 +459,8 @@ fun FloatingLayersPanel(
                         enabled = canUndo,
                         tintOverride = if (canUndo) colors.text else null,
                         backgroundOverride = if (canUndo) colors.soft else Color.Transparent,
-                        onClick = onUndo
+                        onClick = onUndo,
+                        modifier = Modifier.testTag(DvTestTags.LAYERS_UNDO)
                     )
                     DvIconButton(
                         icon = Icons.AutoMirrored.Filled.Redo,
@@ -464,7 +469,8 @@ fun FloatingLayersPanel(
                         enabled = canRedo,
                         tintOverride = if (canRedo) colors.text else null,
                         backgroundOverride = if (canRedo) colors.soft else Color.Transparent,
-                        onClick = onRedo
+                        onClick = onRedo,
+                        modifier = Modifier.testTag(DvTestTags.LAYERS_REDO)
                     )
                     DvIconButton(
                         icon = Icons.Default.Bookmarks,
@@ -576,6 +582,7 @@ fun FloatingLayersPanel(
                     placeholder = strings.searchLayers,
                     onQueryChange = onSearchQueryChange,
                     height = 40.dp,
+                    inputTag = DvTestTags.LAYERS_SEARCH_INPUT,
                     modifier = Modifier.weight(1f)
                 )
                 DvIconButton(
@@ -600,8 +607,18 @@ fun FloatingLayersPanel(
                         .fillMaxWidth()
                         .padding(top = 10.dp)
                 ) {
-                    DvChip(label = strings.showAll, selected = false, onClick = onShowAll)
-                    DvChip(label = strings.hideAll, selected = false, onClick = onHideAll)
+                    DvChip(
+                        label = strings.showAll,
+                        selected = false,
+                        onClick = onShowAll,
+                        modifier = Modifier.testTag(DvTestTags.LAYERS_SHOW_ALL)
+                    )
+                    DvChip(
+                        label = strings.hideAll,
+                        selected = false,
+                        onClick = onHideAll,
+                        modifier = Modifier.testTag(DvTestTags.LAYERS_HIDE_ALL)
+                    )
                     DvChip(label = strings.invertLayers, selected = false, onClick = onInvertLayers)
                     DvChip(label = strings.resetLayers, selected = false, onClick = onResetLayers)
                     DvChip(
@@ -993,9 +1010,11 @@ private fun DvLayerRow(
 
     val indentDp = layerIndentDp(item.depth, isSearching).dp
 
+    val rowTagId = item.leafId ?: item.memberIds.firstOrNull() ?: item.key.hashCode()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .testTag(DvTestTags.layerRow(rowTagId))
             .fillMaxWidth()
             .defaultMinSize(minHeight = DvSpacing.layerRowHeight)
             .alpha(if (isGhostPlaceholder) 0.28f else 1f)
@@ -1384,7 +1403,10 @@ private fun SaveViewPresetDialog(
     val strings = LocalStrings.current
     var name by remember { mutableStateOf("") }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         DvAnimatedDialogSurface(
             modifier = Modifier.widthIn(min = 300.dp, max = 400.dp)
         ) {

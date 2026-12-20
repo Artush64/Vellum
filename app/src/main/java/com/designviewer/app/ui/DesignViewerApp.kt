@@ -1,5 +1,6 @@
 package com.designviewer.app.ui
 
+import androidx.activity.compose.BackHandler
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -48,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,10 +64,12 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.designviewer.app.android.ExportFormat
 import com.designviewer.app.android.ExportScale
 import com.designviewer.app.android.ProjectWorkspace
@@ -102,6 +106,7 @@ import com.designviewer.app.ui.home.HomeScreen
 import com.designviewer.app.ui.i18n.LocalStrings
 import com.designviewer.app.ui.i18n.stringsFor
 import com.designviewer.app.ui.theme.DesignViewerTheme
+import com.designviewer.app.ui.testing.DvTestTags
 import com.designviewer.app.ui.theme.DvElevation
 import com.designviewer.app.ui.theme.DvShapes
 import com.designviewer.app.ui.theme.formatBadgeColor
@@ -178,21 +183,51 @@ private fun DesignViewerContent(
     val motion = LocalDvMotion.current
     val strings = LocalStrings.current
 
-    var showExportDialog by remember { mutableStateOf(false) }
-    var showSettingsDialog by remember { mutableStateOf(false) }
-    var showGuideDialog by remember { mutableStateOf(false) }
-    var showBridgeDialog by remember { mutableStateOf<com.designviewer.app.ui.components.BridgeDialogTab?>(null) }
-    var showRegisterSheet by remember { mutableStateOf(false) }
-    var showPinsSheet by remember { mutableStateOf(false) }
-    var editingPinId by remember { mutableStateOf<String?>(null) }
-    var showPageNavigator by remember { mutableStateOf(false) }
-    var showGisDialog by remember { mutableStateOf(false) }
-    var showWalkthroughDialog by remember { mutableStateOf(false) }
-    var showBatchExportDialog by remember { mutableStateOf(false) }
-    var showVersionHistorySheet by remember { mutableStateOf(false) }
-    var showFileInfoSheet by remember { mutableStateOf(false) }
-    var firstLaunchGuideTriggered by remember { mutableStateOf(false) }
-    var activeMenu by remember { mutableStateOf(ActiveFloatingMenu.NONE) }
+    var showExportDialog by rememberSaveable { mutableStateOf(false) }
+    var showSettingsDialog by rememberSaveable { mutableStateOf(false) }
+    var showGuideDialog by rememberSaveable { mutableStateOf(false) }
+    var showBridgeDialog by rememberSaveable { mutableStateOf<com.designviewer.app.ui.components.BridgeDialogTab?>(null) }
+    var showRegisterSheet by rememberSaveable { mutableStateOf(false) }
+    var showPinsSheet by rememberSaveable { mutableStateOf(false) }
+    var editingPinId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showPageNavigator by rememberSaveable { mutableStateOf(false) }
+    var showGisDialog by rememberSaveable { mutableStateOf(false) }
+    var showWalkthroughDialog by rememberSaveable { mutableStateOf(false) }
+    var showBatchExportDialog by rememberSaveable { mutableStateOf(false) }
+    var showVersionHistorySheet by rememberSaveable { mutableStateOf(false) }
+    var showFileInfoSheet by rememberSaveable { mutableStateOf(false) }
+    var firstLaunchGuideTriggered by rememberSaveable { mutableStateOf(false) }
+    var activeMenu by rememberSaveable { mutableStateOf(ActiveFloatingMenu.NONE) }
+
+    val hasOpenSheetOrDialog = showExportDialog || showSettingsDialog || showGuideDialog ||
+        showBridgeDialog != null || showRegisterSheet || showPinsSheet ||
+        editingPinId != null || showPageNavigator || showGisDialog ||
+        showWalkthroughDialog || showBatchExportDialog || showVersionHistorySheet ||
+        showFileInfoSheet
+
+    BackHandler(
+        enabled = state.document != null || hasOpenSheetOrDialog || activeMenu != ActiveFloatingMenu.NONE
+    ) {
+        when {
+            activeMenu != ActiveFloatingMenu.NONE -> activeMenu = ActiveFloatingMenu.NONE
+            showExportDialog -> showExportDialog = false
+            showSettingsDialog -> showSettingsDialog = false
+            showGuideDialog -> showGuideDialog = false
+            showBridgeDialog != null -> showBridgeDialog = null
+            showRegisterSheet -> showRegisterSheet = false
+            showPinsSheet -> showPinsSheet = false
+            editingPinId != null -> editingPinId = null
+            showPageNavigator -> showPageNavigator = false
+            showGisDialog -> showGisDialog = false
+            showWalkthroughDialog -> showWalkthroughDialog = false
+            showBatchExportDialog -> showBatchExportDialog = false
+            showVersionHistorySheet -> showVersionHistorySheet = false
+            showFileInfoSheet -> showFileInfoSheet = false
+            state.isPresentationMode -> viewModel.setPresentationMode(false)
+            state.toolMode != CanvasToolMode.PAN_ZOOM -> viewModel.selectToolMode(CanvasToolMode.PAN_ZOOM)
+            state.document != null -> viewModel.closeDocument()
+        }
+    }
 
     // Presentation mode exit pill visibility with 3s auto-fade (Spec 4.4)
     var presentationPillVisible by remember { mutableStateOf(true) }
@@ -1028,7 +1063,8 @@ private fun DesignViewerContent(
                         }
                     } else {
                         null
-                    }
+                    },
+                    modifier = Modifier.testTag(DvTestTags.DV_TOAST)
                 )
             }
         }
@@ -1042,7 +1078,8 @@ private fun DesignViewerContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(colors.canvasBackground.copy(alpha = 0.74f)),
+                    .background(colors.canvasBackground.copy(alpha = 0.74f))
+                    .testTag(DvTestTags.STUDIO_LOADING_OVERLAY),
                 contentAlignment = Alignment.Center
             ) {
                 DvFloatingSurface(
@@ -1263,9 +1300,14 @@ private fun DesignViewerContent(
     }
 
     state.errorMessage?.let { error ->
-        Dialog(onDismissRequest = viewModel::clearError) {
+        Dialog(
+            onDismissRequest = viewModel::clearError,
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
             DvAnimatedDialogSurface(
-                modifier = Modifier.widthIn(min = 320.dp, max = 440.dp)
+                modifier = Modifier
+                    .widthIn(min = 320.dp, max = 440.dp)
+                    .testTag(DvTestTags.STUDIO_ERROR_DIALOG)
             ) {
                 Column(modifier = Modifier.padding(24.dp)) {
                     Text(
@@ -1287,7 +1329,8 @@ private fun DesignViewerContent(
                         DvTextButton(
                             text = strings.ok,
                             primary = true,
-                            onClick = viewModel::clearError
+                            onClick = viewModel::clearError,
+                            modifier = Modifier.testTag(DvTestTags.STUDIO_ERROR_OK_BTN)
                         )
                     }
                 }

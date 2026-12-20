@@ -191,10 +191,10 @@ fun PageNavigatorDialog(
                                     contentDescription = strings.bookmarkPage,
                                     tint = if (isBookmarked) colors.accent else colors.text3,
                                     modifier = Modifier
-                                        .size(22.dp)
+                                        .size(40.dp)
                                         .clip(CircleShape)
                                         .clickable(role = Role.Button) { onToggleBookmark(pageIdx) }
-                                        .padding(2.dp)
+                                        .padding(9.dp)
                                 )
                             }
                         }

@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -408,7 +409,8 @@ fun <T> DvSegmented(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     equalWidth: Boolean = false,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    optionTag: ((T) -> String)? = null
 ) {
     val colors = LocalDvColors.current
     val motion = LocalDvMotion.current
@@ -443,9 +445,11 @@ fun <T> DvSegmented(
                 label = "dvSegFg"
             )
 
+            val tag = optionTag?.invoke(value)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
+                    .then(if (tag != null) Modifier.testTag(tag) else Modifier)
                     .then(if (equalWidth) Modifier.weight(1f) else Modifier.defaultMinSize(minWidth = DvSpacing.segmentMinWidth))
                     .height(DvSpacing.segmentHeight)
                     .then(
@@ -843,7 +847,8 @@ fun DvSearchField(
     placeholder: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    height: Dp = 44.dp
+    height: Dp = 44.dp,
+    inputTag: String? = null
 ) {
     val colors = LocalDvColors.current
     Row(
@@ -880,14 +885,16 @@ fun DvSearchField(
                 singleLine = true,
                 textStyle = DvType.body.copy(color = colors.text),
                 cursorBrush = SolidColor(colors.accent),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (inputTag != null) Modifier.testTag(inputTag) else Modifier)
             )
         }
         if (query.isNotEmpty()) {
             Spacer(modifier = Modifier.width(4.dp))
             DvIconButton(
                 icon = Icons.Default.Close,
-                contentDescription = "Clear",
+                contentDescription = com.designviewer.app.ui.i18n.LocalStrings.current.clearSearch,
                 tooltipText = null,
                 size = DvIconButtonSize.COMPACT,
                 onClick = { onQueryChange("") }

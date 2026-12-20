@@ -252,7 +252,10 @@ data class UiPolishStrings(
     val aiModelLabel: String,
     val aiEndpointLabel: String,
     val aiOfflineNote: String,
-    val comingSoonBadge: String
+    val comingSoonBadge: String,
+    val clearUnpinnedRecents: String = "Clear unpinned",
+    val noGeoFileLoaded: String = "No GeoJSON / GeoPackage loaded",
+    val registerSummaryFormat: String = "%d measurements · %d counts · %d pins"
 )
 
 data class AppStrings(
@@ -738,6 +741,9 @@ data class AppStrings(
     val aiEndpointLabel: String get() = polish.aiEndpointLabel
     val aiOfflineNote: String get() = polish.aiOfflineNote
     val comingSoonBadge: String get() = polish.comingSoonBadge
+    val clearUnpinnedRecents: String get() = polish.clearUnpinnedRecents
+    val noGeoFileLoaded: String get() = polish.noGeoFileLoaded
+    val registerSummaryFormat: String get() = polish.registerSummaryFormat
 }
 
 val EnglishStrings = AppStrings(
@@ -1210,7 +1216,10 @@ val EnglishStrings = AppStrings(
         aiModelLabel = "Model",
         aiEndpointLabel = "Custom Endpoint URL (optional)",
         aiOfflineNote = "Works 100% offline with built-in architectural analysis. Optionally add a Gemini or OpenAI/Ollama key for cloud reasoning.",
-        comingSoonBadge = "Coming soon"
+        comingSoonBadge = "Coming soon",
+        clearUnpinnedRecents = "Clear unpinned",
+        noGeoFileLoaded = "No GeoJSON / GeoPackage loaded",
+        registerSummaryFormat = "%d measurements · %d counts · %d pins"
     )
 )
 
@@ -1684,7 +1693,10 @@ val DutchStrings = AppStrings(
         aiModelLabel = "Model",
         aiEndpointLabel = "Aangepaste Endpoint-URL (optioneel)",
         aiOfflineNote = "Werkt 100% offline met ingebouwde architectuur-analyse. Voeg optioneel je eigen Gemini- of OpenAI/Ollama-sleutel toe voor cloud-AI.",
-        comingSoonBadge = "Binnenkort"
+        comingSoonBadge = "Binnenkort",
+        clearUnpinnedRecents = "Niet-vastgezette wissen",
+        noGeoFileLoaded = "Geen GeoJSON / GeoPackage geladen",
+        registerSummaryFormat = "%d metingen · %d tellingen · %d pins"
     )
 )
 

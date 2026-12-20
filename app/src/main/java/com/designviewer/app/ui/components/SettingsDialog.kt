@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -34,6 +35,7 @@ import com.designviewer.app.model.AppThemeMode
 import com.designviewer.app.model.CanvasBackdrop
 import com.designviewer.app.model.WorkspaceProfile
 import com.designviewer.app.ui.i18n.LocalStrings
+import com.designviewer.app.ui.testing.DvTestTags
 import com.designviewer.app.ui.theme.DvShapes
 import com.designviewer.app.ui.theme.DvType
 import com.designviewer.app.ui.theme.LocalDvColors
@@ -71,6 +73,7 @@ fun SettingsDialog(
             DvAnimatedDialogSurface(
                 modifier = Modifier
                     .widthIn(min = 340.dp, max = if (isTwoColumn) 720.dp else 500.dp)
+                    .testTag(DvTestTags.SETTINGS_DIALOG)
             ) {
                 Column(
                     modifier = Modifier
@@ -91,7 +94,8 @@ fun SettingsDialog(
                             icon = Icons.Default.Close,
                             contentDescription = strings.close,
                             size = DvIconButtonSize.COMPACT,
-                            onClick = onDismiss
+                            onClick = onDismiss,
+                            modifier = Modifier.testTag(DvTestTags.SETTINGS_CLOSE_BTN)
                         )
                     }
 
@@ -111,6 +115,7 @@ fun SettingsDialog(
                                         selected = settings.activeProfile,
                                         onSelect = onApplyProfile,
                                         equalWidth = true,
+                                        optionTag = { DvTestTags.settingsProfile(it.name) },
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                     Row(
@@ -140,6 +145,7 @@ fun SettingsDialog(
                                     selected = settings.language,
                                     onSelect = { onUpdateSettings(settings.copy(language = it)) },
                                     equalWidth = true,
+                                    optionTag = { DvTestTags.settingsLang(it.name) },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -153,6 +159,7 @@ fun SettingsDialog(
                                     selected = settings.themeMode,
                                     onSelect = { onUpdateSettings(settings.copy(themeMode = it)) },
                                     equalWidth = true,
+                                    optionTag = { DvTestTags.settingsTheme(it.name) },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }

@@ -268,12 +268,15 @@ fun BatchExportDialog(
                             result = null
                             progressDone = 0
                             progressTotal = selectedEntries.size
+                            val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
                             scope.launch {
                                 val r = withContext(Dispatchers.IO) {
                                     BatchExporter.exportDocuments(context, selectedEntries, mode) { done, tot, nm ->
-                                        progressDone = done
-                                        progressTotal = tot
-                                        progressName = nm
+                                        mainHandler.post {
+                                            progressDone = done
+                                            progressTotal = tot
+                                            progressName = nm
+                                        }
                                     }
                                 }
                                 isRunning = false

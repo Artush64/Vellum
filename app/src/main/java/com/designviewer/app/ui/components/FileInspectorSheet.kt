@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -56,6 +57,7 @@ import com.designviewer.app.model.InspectorEntry
 import com.designviewer.app.model.InspectorMetric
 import com.designviewer.app.model.InspectorSection
 import com.designviewer.app.ui.i18n.LocalStrings
+import com.designviewer.app.ui.testing.DvTestTags
 import com.designviewer.app.ui.theme.DvShapes
 import com.designviewer.app.ui.theme.DvType
 import com.designviewer.app.ui.theme.LocalDvColors
@@ -92,6 +94,7 @@ fun FileInspectorSheet(
                 modifier = Modifier
                     .widthIn(min = 340.dp, max = 660.dp)
                     .heightIn(max = 680.dp)
+                    .testTag(DvTestTags.INSPECTOR_SHEET)
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -197,13 +200,15 @@ fun FileInspectorSheet(
                         DvTextButton(
                             text = strings.fileInfoCopyReport,
                             leadingIcon = Icons.Default.ContentCopy,
-                            onClick = { onCopyReport(report.plainTextExport) }
+                            onClick = { onCopyReport(report.plainTextExport) },
+                            modifier = Modifier.testTag(DvTestTags.INSPECTOR_COPY_BTN)
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         DvTextButton(
                             text = strings.close,
                             primary = true,
-                            onClick = onDismiss
+                            onClick = onDismiss,
+                            modifier = Modifier.testTag(DvTestTags.INSPECTOR_CLOSE_BTN)
                         )
                     }
                 }

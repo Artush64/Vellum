@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +62,7 @@ import com.designviewer.app.ui.theme.DvShapes
 import com.designviewer.app.ui.theme.DvType
 import com.designviewer.app.ui.theme.LocalDvColors
 import com.designviewer.app.ui.theme.LocalDvMotion
+import com.designviewer.app.ui.testing.DvTestTags
 
 enum class HomeNavSection {
     ALL,
@@ -106,6 +108,7 @@ fun HomeSidebar(
 
     Row(
         modifier = modifier
+            .testTag(DvTestTags.HOME_SIDEBAR)
             .width(sidebarWidth)
             .fillMaxHeight()
             .background(colors.sidebarSurface)
@@ -131,7 +134,8 @@ fun HomeSidebar(
                             icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = strings.expandSidebar,
                             size = DvIconButtonSize.LARGE,
-                            onClick = onToggleCollapse
+                            onClick = onToggleCollapse,
+                            modifier = Modifier.testTag(DvTestTags.HOME_SIDEBAR_COLLAPSE)
                         )
                     }
                 }
@@ -162,7 +166,8 @@ fun HomeSidebar(
                             icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                             contentDescription = strings.collapseSidebar,
                             size = DvIconButtonSize.COMPACT,
-                            onClick = onToggleCollapse
+                            onClick = onToggleCollapse,
+                            modifier = Modifier.testTag(DvTestTags.HOME_SIDEBAR_COLLAPSE)
                         )
                     }
                 }
@@ -178,7 +183,8 @@ fun HomeSidebar(
                     badgeCount = totalCount.takeIf { it > 0 },
                     selected = selectedSection == HomeNavSection.ALL,
                     collapsed = isCollapsed,
-                    onClick = { onSelectSection(HomeNavSection.ALL) }
+                    onClick = { onSelectSection(HomeNavSection.ALL) },
+                    modifier = Modifier.testTag(DvTestTags.HOME_NAV_ALL)
                 )
                 SidebarNavItem(
                     icon = Icons.Default.PushPin,
@@ -186,7 +192,8 @@ fun HomeSidebar(
                     badgeCount = pinnedCount.takeIf { it > 0 },
                     selected = selectedSection == HomeNavSection.PINNED,
                     collapsed = isCollapsed,
-                    onClick = { onSelectSection(HomeNavSection.PINNED) }
+                    onClick = { onSelectSection(HomeNavSection.PINNED) },
+                    modifier = Modifier.testTag(DvTestTags.HOME_NAV_PINNED)
                 )
                 SidebarNavItem(
                     icon = Icons.Default.History,
@@ -194,7 +201,8 @@ fun HomeSidebar(
                     badgeCount = null,
                     selected = selectedSection == HomeNavSection.RECENT,
                     collapsed = isCollapsed,
-                    onClick = { onSelectSection(HomeNavSection.RECENT) }
+                    onClick = { onSelectSection(HomeNavSection.RECENT) },
+                    modifier = Modifier.testTag(DvTestTags.HOME_NAV_RECENT)
                 )
                 SidebarNavItem(
                     icon = Icons.Default.Workspaces,
@@ -202,7 +210,8 @@ fun HomeSidebar(
                     badgeCount = projectsCount.takeIf { it > 0 },
                     selected = selectedSection == HomeNavSection.PROJECTS,
                     collapsed = isCollapsed,
-                    onClick = { onSelectSection(HomeNavSection.PROJECTS) }
+                    onClick = { onSelectSection(HomeNavSection.PROJECTS) },
+                    modifier = Modifier.testTag(DvTestTags.HOME_NAV_PROJECTS)
                 )
             }
 
@@ -294,7 +303,8 @@ fun HomeSidebar(
                     badgeCount = null,
                     selected = false,
                     collapsed = isCollapsed,
-                    onClick = onOpenSettings
+                    onClick = onOpenSettings,
+                    modifier = Modifier.testTag(DvTestTags.HOME_OPEN_SETTINGS)
                 )
             }
         }
@@ -316,7 +326,8 @@ private fun SidebarNavItem(
     badgeCount: Int?,
     selected: Boolean,
     collapsed: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
     val motion = LocalDvMotion.current
@@ -345,7 +356,7 @@ private fun SidebarNavItem(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(DvShapes.control)

@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.designviewer.app.model.CanvasBackdrop
+import com.designviewer.app.ui.testing.DvTestTags
 import com.designviewer.app.ui.components.DvChip
 import com.designviewer.app.ui.components.DvFloatingSurface
 import com.designviewer.app.ui.components.DvMenuContainer
@@ -209,7 +211,9 @@ fun ZoomPillAndMenu(
 
         DvFloatingSurface(
             shape = DvShapes.pill,
-            modifier = Modifier.height(52.dp)
+            modifier = Modifier
+                .height(52.dp)
+                .testTag(DvTestTags.ZOOM_PILL)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -252,7 +256,8 @@ fun ZoomPillAndMenu(
                 DvTextButton(
                     text = strings.fitToScreen,
                     height = DvSpacing.compactButton,
-                    onClick = onResetZoom
+                    onClick = onResetZoom,
+                    modifier = Modifier.testTag(DvTestTags.ZOOM_FIT_BTN)
                 )
             }
         }

@@ -270,60 +270,38 @@ class DesignViewerViewModel : ViewModel() {
     private var preSoloLayersSnapshot: Set<Int>? = null
     private var preSoloModel3dParts: Set<Int>? = null
     private var panelWasOpenBeforeTool: Boolean = false
-    private val layerUndoStack = ArrayDeque<LayerHistorySnapshot>()
-    private val layerRedoStack = ArrayDeque<LayerHistorySnapshot>()
-    private val annotationUndoStack = ArrayDeque<List<AnnotationStroke>>()
-    private val annotationRedoStack = ArrayDeque<List<AnnotationStroke>>()
+    private val layerHistory = com.designviewer.app.model.UndoRedoHistory<LayerHistorySnapshot>(maxDepth = 30)
+    private val annotationHistory = com.designviewer.app.model.UndoRedoHistory<List<AnnotationStroke>>(maxDepth = 40)
 
     private fun clearLayerHistory() {
-        layerUndoStack.clear()
-        layerRedoStack.clear()
-        annotationUndoStack.clear()
-        annotationRedoStack.clear()
+        layerHistory.clear()
+        annotationHistory.clear()
     }
 
     private fun pushAiUndoSnapshot(state: ViewerUiState, doc: AiDocument) {
-        val snap = LayerHistorySnapshot(
-            visibleIds = state.aiVisibleLayerIds,
-            aiLayers = state.aiOrderedLayers.ifEmpty { doc.layers }
+        layerHistory.push(
+            LayerHistorySnapshot(
+                visibleIds = state.aiVisibleLayerIds,
+                aiLayers = state.aiOrderedLayers.ifEmpty { doc.layers }
+            )
         )
-        if (layerUndoStack.lastOrNull() == snap) return
-        layerUndoStack.addLast(snap)
-        while (layerUndoStack.size > 30) layerUndoStack.removeFirst()
-        layerRedoStack.clear()
     }
 
     private fun pushPsdUndoSnapshot(state: ViewerUiState, doc: com.designviewer.app.model.PsdDocument) {
-        val snap = LayerHistorySnapshot(
-            visibleIds = state.psdVisibleLayerIds,
-            dimmedIds = state.psdDimmedLayerIds,
-            psdLayers = state.psdOrderedLayers.ifEmpty { doc.layers }
+        layerHistory.push(
+            LayerHistorySnapshot(
+                visibleIds = state.psdVisibleLayerIds,
+                dimmedIds = state.psdDimmedLayerIds,
+                psdLayers = state.psdOrderedLayers.ifEmpty { doc.layers }
+            )
         )
-        if (layerUndoStack.lastOrNull() == snap) return
-        layerUndoStack.addLast(snap)
-        while (layerUndoStack.size > 30) layerUndoStack.removeFirst()
-        layerRedoStack.clear()
     }
 
-    private fun orderSignatureFor(doc: AiDocument, orderedLayers: List<AiLayer>): Int {
-        val custom = orderedLayers.map { it.objectNumber }
-        val original = doc.layers.map { it.objectNumber }
-        return if (custom == original) 0 else custom.hashCode()
-    }
+    private fun orderSignatureFor(doc: AiDocument, orderedLayers: List<AiLayer>): Int =
+        com.designviewer.app.model.CanvasDomainOps.orderSignatureFor(doc, orderedLayers)
 
-    private fun collectAncestorOcgIds(layers: List<AiLayer>, targetIds: Set<Int>): Set<Int> {
-        val byObj = layers.associateBy { it.objectNumber }
-        val result = LinkedHashSet<Int>()
-        for (id in targetIds) {
-            var cur = byObj[id]?.parentObjectNumber
-            val guard = HashSet<Int>()
-            while (cur != null && guard.add(cur)) {
-                result.add(cur)
-                cur = byObj[cur]?.parentObjectNumber
-            }
-        }
-        return result
-    }
+    private fun collectAncestorOcgIds(layers: List<AiLayer>, targetIds: Set<Int>): Set<Int> =
+        com.designviewer.app.model.CanvasDomainOps.collectAncestorOcgIds(layers, targetIds)
 
     fun initStorage(context: Context) {
         if (appPrefs != null) return
@@ -567,6 +545,13 @@ class DesignViewerViewModel : ViewModel() {
                 val savedCalibration = appPrefs?.getCalibrationForFile(loaded.fileName)
                 val savedAnnotations = withContext(Dispatchers.IO) {
                     annotationStore?.loadForDocument(docId, loaded.fileName, 0).orEmpty()
+                }
+                val allWorkspaces = withContext(Dispatchers.IO) { workspaceStore?.listWorkspaces() ?: emptyList() }
+                val vhKey = docId.ifBlank { loaded.fileName }
+                val docSnapshots = withContext(Dispatchers.IO) {
+                    val primary = versionHistoryStore?.listSnapshots(vhKey).orEmpty()
+                    if (primary.isNotEmpty() || docId.isBlank()) primary
+                    else versionHistoryStore?.listSnapshots(loaded.fileName).orEmpty()
                 }
 
                 val curSettings = _uiState.value.settings
@@ -814,13 +799,6 @@ class DesignViewerViewModel : ViewModel() {
                         saveThumbnailAsync(uri.toString(), previewBmp)
                     }
                 }
-                val allWorkspaces = withContext(Dispatchers.IO) { workspaceStore?.listWorkspaces() ?: emptyList() }
-                val vhKey = docId.ifBlank { loaded.fileName }
-                val docSnapshots = withContext(Dispatchers.IO) {
-                    val primary = versionHistoryStore?.listSnapshots(vhKey).orEmpty()
-                    if (primary.isNotEmpty() || docId.isBlank()) primary
-                    else versionHistoryStore?.listSnapshots(loaded.fileName).orEmpty()
-                }
                 _uiState.update {
                     it.copy(
                         currentUri = uri,
@@ -859,14 +837,8 @@ class DesignViewerViewModel : ViewModel() {
         return 0L
     }
 
-    private fun estimateLoadedFileSize(loaded: LoadedDesignDocument): Long = when (loaded) {
-        is LoadedDesignDocument.Ai -> loaded.document.pdfByteLength
-        is LoadedDesignDocument.Indd -> loaded.document.fileSizeBytes
-        is LoadedDesignDocument.Tiff -> loaded.document.rawBytes.size.toLong()
-        is LoadedDesignDocument.Svg -> loaded.document.rawSvgXml.length.toLong()
-        is LoadedDesignDocument.Model3D -> loaded.document.fileSizeBytes
-        else -> 0L
-    }
+    private fun estimateLoadedFileSize(loaded: LoadedDesignDocument): Long =
+        com.designviewer.app.model.CanvasDomainOps.estimateLoadedFileSize(loaded)
 
     fun selectPage(index: Int) {
         val state = _uiState.value
@@ -875,8 +847,7 @@ class DesignViewerViewModel : ViewModel() {
 
         when (doc) {
             is LoadedDesignDocument.Ai -> {
-                annotationUndoStack.clear()
-                annotationRedoStack.clear()
+                annotationHistory.clear()
                 val renderer = activeAiRenderer ?: return
                 val activeLayers = state.aiOrderedLayers.ifEmpty { doc.document.layers }
                 val orderSig = orderSignatureFor(doc.document, activeLayers)
@@ -1224,7 +1195,7 @@ class DesignViewerViewModel : ViewModel() {
         _uiState.update { state ->
             if (state.annotations.isEmpty()) return@update state
             val remaining = state.annotations.filterNot { stroke ->
-                strokeHitsPoint(stroke.points, normX, normY, rSq)
+                com.designviewer.app.model.CanvasDomainOps.strokeHitsPoint(stroke.points, normX, normY, rSq)
             }
             if (remaining.size == state.annotations.size) {
                 state
@@ -1235,42 +1206,12 @@ class DesignViewerViewModel : ViewModel() {
                 pageIdx = state.currentPageIndex
                 state.copy(
                     annotations = remaining,
-                    canUndoAnnotations = annotationUndoStack.isNotEmpty(),
-                    canRedoAnnotations = annotationRedoStack.isNotEmpty()
+                    canUndoAnnotations = annotationHistory.canUndo,
+                    canRedoAnnotations = annotationHistory.canRedo
                 )
             }
         }
         updatedList?.let { persistAnnotationsAsync(docName, pageIdx, it) }
-    }
-
-    private fun strokeHitsPoint(
-        points: List<Pair<Float, Float>>,
-        px: Float,
-        py: Float,
-        radiusSq: Float
-    ): Boolean {
-        if (points.isEmpty()) return false
-        if (points.size == 1) {
-            val dx = px - points[0].first
-            val dy = py - points[0].second
-            return dx * dx + dy * dy <= radiusSq
-        }
-        for (i in 0 until points.size - 1) {
-            val ax = points[i].first
-            val ay = points[i].second
-            val bx = points[i + 1].first
-            val by = points[i + 1].second
-            val abx = bx - ax
-            val aby = by - ay
-            val abLenSq = abx * abx + aby * aby
-            val t = if (abLenSq <= 1e-9f) 0f else (((px - ax) * abx + (py - ay) * aby) / abLenSq).coerceIn(0f, 1f)
-            val cx = ax + t * abx
-            val cy = ay + t * aby
-            val dx = px - cx
-            val dy = py - cy
-            if (dx * dx + dy * dy <= radiusSq) return true
-        }
-        return false
     }
 
     fun snapshotCompareBefore() {
@@ -1279,10 +1220,7 @@ class DesignViewerViewModel : ViewModel() {
     }
 
     private fun pushAnnotationUndo(current: List<AnnotationStroke>) {
-        if (annotationUndoStack.lastOrNull() == current) return
-        annotationUndoStack.addLast(current)
-        while (annotationUndoStack.size > 40) annotationUndoStack.removeFirst()
-        annotationRedoStack.clear()
+        annotationHistory.push(current)
     }
 
     fun addAnnotationStroke(stroke: AnnotationStroke) {
@@ -1298,8 +1236,8 @@ class DesignViewerViewModel : ViewModel() {
             state.copy(
                 annotations = next,
                 showAnnotations = true,
-                canUndoAnnotations = annotationUndoStack.isNotEmpty(),
-                canRedoAnnotations = annotationRedoStack.isNotEmpty()
+                canUndoAnnotations = annotationHistory.canUndo,
+                canRedoAnnotations = annotationHistory.canRedo
             )
         }
         updatedList?.let { persistAnnotationsAsync(docName, pageIdx, it) }
@@ -1310,17 +1248,15 @@ class DesignViewerViewModel : ViewModel() {
         var docName: String? = null
         var pageIdx = 0
         _uiState.update { state ->
-            if (annotationUndoStack.isEmpty()) return@update state
-            val prev = annotationUndoStack.removeLast()
-            annotationRedoStack.addLast(state.annotations)
+            val prev = annotationHistory.undo(state.annotations) ?: return@update state
             updatedList = prev
             docName = state.document?.fileName
             pageIdx = state.currentPageIndex
             state.copy(
                 annotations = prev,
                 showAnnotations = true,
-                canUndoAnnotations = annotationUndoStack.isNotEmpty(),
-                canRedoAnnotations = annotationRedoStack.isNotEmpty(),
+                canUndoAnnotations = annotationHistory.canUndo,
+                canRedoAnnotations = annotationHistory.canRedo,
                 toastHasUndoSketches = false
             )
         }
@@ -1332,17 +1268,15 @@ class DesignViewerViewModel : ViewModel() {
         var docName: String? = null
         var pageIdx = 0
         _uiState.update { state ->
-            if (annotationRedoStack.isEmpty()) return@update state
-            val next = annotationRedoStack.removeLast()
-            annotationUndoStack.addLast(state.annotations)
+            val next = annotationHistory.redo(state.annotations) ?: return@update state
             updatedList = next
             docName = state.document?.fileName
             pageIdx = state.currentPageIndex
             state.copy(
                 annotations = next,
                 showAnnotations = true,
-                canUndoAnnotations = annotationUndoStack.isNotEmpty(),
-                canRedoAnnotations = annotationRedoStack.isNotEmpty()
+                canUndoAnnotations = annotationHistory.canUndo,
+                canRedoAnnotations = annotationHistory.canRedo
             )
         }
         updatedList?.let { persistAnnotationsAsync(docName, pageIdx, it) }
@@ -1390,8 +1324,8 @@ class DesignViewerViewModel : ViewModel() {
         _uiState.update {
             it.copy(
                 annotations = emptyList(),
-                canUndoAnnotations = annotationUndoStack.isNotEmpty(),
-                canRedoAnnotations = annotationRedoStack.isNotEmpty(),
+                canUndoAnnotations = annotationHistory.canUndo,
+                canRedoAnnotations = annotationHistory.canRedo,
                 statusMessage = strings.sketchesCleared,
                 toastHasUndoSketches = true
             )
@@ -1973,69 +1907,63 @@ class DesignViewerViewModel : ViewModel() {
     }
 
     fun undoLayerChange() {
-        if (layerUndoStack.isEmpty()) return
+        if (!layerHistory.canUndo) return
         preSoloLayersSnapshot = null
         val state = _uiState.value
-        val previous = layerUndoStack.removeLast()
+        val currentSnap = when (val doc = state.document) {
+            is LoadedDesignDocument.Ai -> LayerHistorySnapshot(
+                visibleIds = state.aiVisibleLayerIds,
+                aiLayers = state.aiOrderedLayers.ifEmpty { doc.document.layers }
+            )
+            is LoadedDesignDocument.Psd -> LayerHistorySnapshot(
+                visibleIds = state.psdVisibleLayerIds,
+                dimmedIds = state.psdDimmedLayerIds,
+                psdLayers = state.psdOrderedLayers.ifEmpty { doc.document.layers }
+            )
+            else -> return
+        }
+        val previous = layerHistory.undo(currentSnap) ?: return
         when (val doc = state.document) {
-            is LoadedDesignDocument.Ai -> {
-                layerRedoStack.addLast(
-                    LayerHistorySnapshot(
-                        visibleIds = state.aiVisibleLayerIds,
-                        aiLayers = state.aiOrderedLayers.ifEmpty { doc.document.layers }
-                    )
-                )
+            is LoadedDesignDocument.Ai ->
                 applyAiLayerState(doc.document, previous.visibleIds, previous.aiLayers ?: doc.document.layers)
-            }
-            is LoadedDesignDocument.Psd -> {
-                layerRedoStack.addLast(
-                    LayerHistorySnapshot(
-                        visibleIds = state.psdVisibleLayerIds,
-                        dimmedIds = state.psdDimmedLayerIds,
-                        psdLayers = state.psdOrderedLayers.ifEmpty { doc.document.layers }
-                    )
-                )
+            is LoadedDesignDocument.Psd ->
                 applyPsdLayerState(
                     doc = doc.document,
                     visibleIds = previous.visibleIds,
                     dimmedIds = previous.dimmedIds,
                     orderedLayers = previous.psdLayers ?: doc.document.layers
                 )
-            }
             else -> Unit
         }
     }
 
     fun redoLayerChange() {
-        if (layerRedoStack.isEmpty()) return
+        if (!layerHistory.canRedo) return
         preSoloLayersSnapshot = null
         val state = _uiState.value
-        val next = layerRedoStack.removeLast()
+        val currentSnap = when (val doc = state.document) {
+            is LoadedDesignDocument.Ai -> LayerHistorySnapshot(
+                visibleIds = state.aiVisibleLayerIds,
+                aiLayers = state.aiOrderedLayers.ifEmpty { doc.document.layers }
+            )
+            is LoadedDesignDocument.Psd -> LayerHistorySnapshot(
+                visibleIds = state.psdVisibleLayerIds,
+                dimmedIds = state.psdDimmedLayerIds,
+                psdLayers = state.psdOrderedLayers.ifEmpty { doc.document.layers }
+            )
+            else -> return
+        }
+        val next = layerHistory.redo(currentSnap) ?: return
         when (val doc = state.document) {
-            is LoadedDesignDocument.Ai -> {
-                layerUndoStack.addLast(
-                    LayerHistorySnapshot(
-                        visibleIds = state.aiVisibleLayerIds,
-                        aiLayers = state.aiOrderedLayers.ifEmpty { doc.document.layers }
-                    )
-                )
+            is LoadedDesignDocument.Ai ->
                 applyAiLayerState(doc.document, next.visibleIds, next.aiLayers ?: doc.document.layers)
-            }
-            is LoadedDesignDocument.Psd -> {
-                layerUndoStack.addLast(
-                    LayerHistorySnapshot(
-                        visibleIds = state.psdVisibleLayerIds,
-                        dimmedIds = state.psdDimmedLayerIds,
-                        psdLayers = state.psdOrderedLayers.ifEmpty { doc.document.layers }
-                    )
-                )
+            is LoadedDesignDocument.Psd ->
                 applyPsdLayerState(
                     doc = doc.document,
                     visibleIds = next.visibleIds,
                     dimmedIds = next.dimmedIds,
                     orderedLayers = next.psdLayers ?: doc.document.layers
                 )
-            }
             else -> Unit
         }
     }
@@ -2090,8 +2018,8 @@ class DesignViewerViewModel : ViewModel() {
                 it.copy(
                     aiOrderedLayers = orderedLayers,
                     aiVisibleLayerIds = visibleLayerIds,
-                    canUndoLayers = layerUndoStack.isNotEmpty(),
-                    canRedoLayers = layerRedoStack.isNotEmpty(),
+                    canUndoLayers = layerHistory.canUndo,
+                    canRedoLayers = layerHistory.canRedo,
                     isSoloActive = preSoloLayersSnapshot != null
                 )
             }
@@ -2102,8 +2030,8 @@ class DesignViewerViewModel : ViewModel() {
                 it.copy(
                     aiOrderedLayers = orderedLayers,
                     aiVisibleLayerIds = visibleLayerIds,
-                    canUndoLayers = layerUndoStack.isNotEmpty(),
-                    canRedoLayers = layerRedoStack.isNotEmpty(),
+                    canUndoLayers = layerHistory.canUndo,
+                    canRedoLayers = layerHistory.canRedo,
                     isSoloActive = preSoloLayersSnapshot != null
                 )
             }
@@ -2129,8 +2057,8 @@ class DesignViewerViewModel : ViewModel() {
                     aiCurrentBitmap = cached,
                     highResRegion = null,
                     isAiRendering = false,
-                    canUndoLayers = layerUndoStack.isNotEmpty(),
-                    canRedoLayers = layerRedoStack.isNotEmpty(),
+                    canUndoLayers = layerHistory.canUndo,
+                    canRedoLayers = layerHistory.canRedo,
                     isSoloActive = preSoloLayersSnapshot != null
                 )
             }
@@ -2143,8 +2071,8 @@ class DesignViewerViewModel : ViewModel() {
                 aiVisibleLayerIds = visibleLayerIds,
                 highResRegion = null,
                 isAiRendering = true,
-                canUndoLayers = layerUndoStack.isNotEmpty(),
-                canRedoLayers = layerRedoStack.isNotEmpty(),
+                canUndoLayers = layerHistory.canUndo,
+                canRedoLayers = layerHistory.canRedo,
                 isSoloActive = preSoloLayersSnapshot != null
             )
         }
@@ -2277,14 +2205,11 @@ class DesignViewerViewModel : ViewModel() {
         val state = _uiState.value
         val doc = (state.document as? LoadedDesignDocument.Psd)?.document ?: return
         val currentLayers = state.psdOrderedLayers.ifEmpty { doc.layers }
-        // Spec 5.3: 3-state cycle on PSD: Aan (100%) -> Gedimd (32%) -> Uit (0%) -> Aan
-        val isVisible = layerId in state.psdVisibleLayerIds
-        val isDimmed = layerId in state.psdDimmedLayerIds
-        val (nextVisible, nextDimmed) = when {
-            isVisible && !isDimmed -> (state.psdVisibleLayerIds + layerId) to (state.psdDimmedLayerIds + layerId)
-            isVisible && isDimmed -> (state.psdVisibleLayerIds - layerId) to (state.psdDimmedLayerIds - layerId)
-            else -> (state.psdVisibleLayerIds + layerId) to (state.psdDimmedLayerIds - layerId)
-        }
+        val (nextVisible, nextDimmed) = com.designviewer.app.model.CanvasDomainOps.cyclePsdLayerVisibility(
+            layerId = layerId,
+            visibleIds = state.psdVisibleLayerIds,
+            dimmedIds = state.psdDimmedLayerIds
+        )
         pushPsdUndoSnapshot(state, doc)
         applyPsdLayerState(doc, nextVisible, dimmedIds = nextDimmed, orderedLayers = currentLayers)
     }
@@ -2400,8 +2325,8 @@ class DesignViewerViewModel : ViewModel() {
                 psdDimmedLayerIds = validDimmed,
                 psdLayerOpacities = opacityOverrides,
                 psdUseMergedPreview = false,
-                canUndoLayers = layerUndoStack.isNotEmpty(),
-                canRedoLayers = layerRedoStack.isNotEmpty(),
+                canUndoLayers = layerHistory.canUndo,
+                canRedoLayers = layerHistory.canRedo,
                 isSoloActive = preSoloLayersSnapshot != null
             )
         }
@@ -2454,20 +2379,21 @@ class DesignViewerViewModel : ViewModel() {
         val appContext = context.applicationContext
 
         viewModelScope.launch {
-            val prepared = prepareBitmapForExport(context, doc, state, format, scale, includeAnnotations)
-            if (prepared == null) {
+            val result = com.designviewer.app.android.DocumentExportCoordinator.exportImage(
+                appContext = appContext,
+                doc = doc,
+                activeVisualBitmap = state.activeVisualBitmap,
+                selectedSpreadIndex = state.selectedSpreadIndex,
+                totalPages = state.totalPages,
+                currentPageIndex = state.currentPageIndex,
+                annotations = state.annotations,
+                format = format,
+                scale = scale,
+                includeAnnotations = includeAnnotations
+            )
+            if (result == null) {
                 _uiState.update { it.copy(statusMessage = "Nothing rendered to export yet.") }
                 return@launch
-            }
-            val result = try {
-                withContext(Dispatchers.IO) {
-                    val baseName = buildExportBaseName(doc, state)
-                    PngExporter.exportImage(appContext, prepared, baseName, format)
-                }
-            } finally {
-                if (prepared !== state.activeVisualBitmap && !prepared.isRecycled) {
-                    prepared.recycle()
-                }
             }
             _uiState.update {
                 it.copy(
@@ -2490,20 +2416,19 @@ class DesignViewerViewModel : ViewModel() {
         val appContext = context.applicationContext
 
         viewModelScope.launch {
-            val prepared = prepareBitmapForExport(context, doc, state, ExportFormat.JPEG, ExportScale.PRINT_2X, includeAnnotations)
-            if (prepared == null) {
+            val result = com.designviewer.app.android.DocumentExportCoordinator.exportPdf(
+                appContext = appContext,
+                doc = doc,
+                activeVisualBitmap = state.activeVisualBitmap,
+                selectedSpreadIndex = state.selectedSpreadIndex,
+                totalPages = state.totalPages,
+                currentPageIndex = state.currentPageIndex,
+                annotations = state.annotations,
+                includeAnnotations = includeAnnotations
+            )
+            if (result == null) {
                 _uiState.update { it.copy(statusMessage = "Nothing rendered to export yet.") }
                 return@launch
-            }
-            val result = try {
-                withContext(Dispatchers.IO) {
-                    val baseName = buildExportBaseName(doc, state)
-                    PngExporter.exportPdf(appContext, prepared, baseName)
-                }
-            } finally {
-                if (prepared !== state.activeVisualBitmap && !prepared.isRecycled) {
-                    prepared.recycle()
-                }
             }
             _uiState.update {
                 it.copy(
@@ -2527,19 +2452,21 @@ class DesignViewerViewModel : ViewModel() {
         val doc = state.document ?: return
 
         viewModelScope.launch {
-            val prepared = prepareBitmapForExport(context, doc, state, format, scale, includeAnnotations)
-            if (prepared == null) {
+            val uri = com.designviewer.app.android.DocumentExportCoordinator.exportForShare(
+                appContext = context.applicationContext,
+                doc = doc,
+                activeVisualBitmap = state.activeVisualBitmap,
+                selectedSpreadIndex = state.selectedSpreadIndex,
+                totalPages = state.totalPages,
+                currentPageIndex = state.currentPageIndex,
+                annotations = state.annotations,
+                format = format,
+                scale = scale,
+                includeAnnotations = includeAnnotations
+            )
+            if (uri == null) {
                 _uiState.update { it.copy(statusMessage = "Nothing rendered to share yet.") }
                 return@launch
-            }
-            val uri = try {
-                withContext(Dispatchers.IO) {
-                    PngExporter.exportForShare(context.applicationContext, prepared, buildExportBaseName(doc, state), format)
-                }
-            } finally {
-                if (prepared !== state.activeVisualBitmap && !prepared.isRecycled) {
-                    prepared.recycle()
-                }
             }
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = format.mime
@@ -2547,43 +2474,6 @@ class DesignViewerViewModel : ViewModel() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.startActivity(Intent.createChooser(shareIntent, doc.fileName))
-        }
-    }
-
-    private suspend fun prepareBitmapForExport(
-        context: Context,
-        doc: LoadedDesignDocument,
-        state: ViewerUiState,
-        format: ExportFormat,
-        scale: ExportScale,
-        includeAnnotations: Boolean
-    ): Bitmap? {
-        val baseBitmap = if (doc is LoadedDesignDocument.Idml) {
-            val targetSpread = state.selectedSpreadIndex?.let { doc.document.spreads.getOrNull(it) }
-            val frames = if (targetSpread != null) {
-                doc.document.textFrames.filter { it.spreadId == targetSpread.id }
-            } else {
-                doc.document.textFrames
-            }
-            withContext(Dispatchers.Default) {
-                BitmapConverter.renderIdmlSummaryBitmap(doc.fileName, doc.document, frames)
-            }
-        } else {
-            state.activeVisualBitmap
-        } ?: return null
-
-        val strokes = if (includeAnnotations && doc !is LoadedDesignDocument.Idml) state.annotations else emptyList()
-        val maxDim = PngExporter.maxExportDimension(context)
-        return withContext(Dispatchers.Default) {
-            PngExporter.prepareExportBitmap(baseBitmap, scale, strokes, format, maxDim)
-        }
-    }
-
-    private fun buildExportBaseName(doc: LoadedDesignDocument, state: ViewerUiState): String {
-        return if (doc is LoadedDesignDocument.Ai && state.totalPages > 1) {
-            "${doc.fileName.substringBeforeLast('.')}_artboard_${state.currentPageIndex + 1}"
-        } else {
-            doc.fileName
         }
     }
 
@@ -3207,56 +3097,19 @@ class DesignViewerViewModel : ViewModel() {
         val renderer = activeAiRenderer
         viewModelScope.launch {
             val savedOk = withContext(Dispatchers.IO) {
-                val stagedFile = java.io.File.createTempFile("vellum_save_", ".pdf", appContext.cacheDir)
-                try {
-                    runCatching {
-                        val useVectorPatch = (state.annotations.isEmpty() || !state.showAnnotations) &&
-                            doc.document.ocpPatchInfo != null
-                        val stagedVector = if (useVectorPatch) {
-                            if (renderer != null) {
-                                renderer.withBasePdfFile { baseFile, baseLen ->
-                                    com.designviewer.app.android.DocumentSaver.writePatchedPdfToFile(
-                                        aiDoc = doc.document,
-                                        basePdfFile = baseFile,
-                                        basePdfLength = baseLen,
-                                        visibleObjectNumbers = state.aiVisibleLayerIds,
-                                        orderedLayersTopToBottom = state.aiOrderedLayers,
-                                        activePageIndex = state.currentPageIndex,
-                                        destFile = stagedFile
-                                    )
-                                }
-                            } else {
-                                com.designviewer.app.android.DocumentSaver.writePatchedPdfToFile(
-                                    aiDoc = doc.document,
-                                    basePdfFile = null,
-                                    visibleObjectNumbers = state.aiVisibleLayerIds,
-                                    orderedLayersTopToBottom = state.aiOrderedLayers,
-                                    activePageIndex = state.currentPageIndex,
-                                    destFile = stagedFile
-                                )
-                            }
-                        } else false
-
-                        val stagedOk = if (stagedVector) {
-                            true
-                        } else {
-                            val bmp = state.activeVisualBitmap ?: return@runCatching false
-                            com.designviewer.app.android.DocumentSaver.writePdfBitmapWithAnnotationsToFile(
-                                bitmap = bmp,
-                                annotations = state.annotations,
-                                includeAnnotations = state.showAnnotations,
-                                destFile = stagedFile
-                            )
-                        }
-
-                        if (!stagedOk) false
-                        else com.designviewer.app.android.DocumentSaver
-                            .copyFileToUriSafely(appContext, stagedFile, sourceUri, requirePdfHeader = true)
-                            .isSuccess
-                    }.getOrDefault(false)
-                } finally {
-                    stagedFile.delete()
-                }
+                com.designviewer.app.android.DocumentSaveCoordinator.stageAndWriteDocumentPdf(
+                    appContext = appContext,
+                    doc = doc,
+                    renderer = renderer,
+                    visibleObjectNumbers = state.aiVisibleLayerIds,
+                    orderedLayersTopToBottom = state.aiOrderedLayers,
+                    activePageIndex = state.currentPageIndex,
+                    annotations = state.annotations,
+                    showAnnotations = state.showAnnotations,
+                    activeVisualBitmap = state.activeVisualBitmap,
+                    targetUri = sourceUri,
+                    tempPrefix = "vellum_save_"
+                )
             }
             if (savedOk) {
                 _uiState.update { it.copy(statusMessage = "${strings.savedToFileToast}: ${doc.fileName}") }
@@ -3275,58 +3128,19 @@ class DesignViewerViewModel : ViewModel() {
 
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
-                val stagedFile = java.io.File.createTempFile("vellum_copy_", ".pdf", appContext.cacheDir)
-                try {
-                    runCatching {
-                        val useVectorPatch = doc is LoadedDesignDocument.Ai &&
-                            (state.annotations.isEmpty() || !state.showAnnotations) &&
-                            doc.document.ocpPatchInfo != null
-                        val stagedVector = if (useVectorPatch) {
-                            val aiDoc = (doc as LoadedDesignDocument.Ai).document
-                            if (renderer != null) {
-                                renderer.withBasePdfFile { baseFile, baseLen ->
-                                    com.designviewer.app.android.DocumentSaver.writePatchedPdfToFile(
-                                        aiDoc = aiDoc,
-                                        basePdfFile = baseFile,
-                                        basePdfLength = baseLen,
-                                        visibleObjectNumbers = state.aiVisibleLayerIds,
-                                        orderedLayersTopToBottom = state.aiOrderedLayers,
-                                        activePageIndex = state.currentPageIndex,
-                                        destFile = stagedFile
-                                    )
-                                }
-                            } else {
-                                com.designviewer.app.android.DocumentSaver.writePatchedPdfToFile(
-                                    aiDoc = aiDoc,
-                                    basePdfFile = null,
-                                    visibleObjectNumbers = state.aiVisibleLayerIds,
-                                    orderedLayersTopToBottom = state.aiOrderedLayers,
-                                    activePageIndex = state.currentPageIndex,
-                                    destFile = stagedFile
-                                )
-                            }
-                        } else false
-
-                        val stagedOk = if (stagedVector) {
-                            true
-                        } else {
-                            val bmp = state.activeVisualBitmap ?: return@runCatching false
-                            com.designviewer.app.android.DocumentSaver.writePdfBitmapWithAnnotationsToFile(
-                                bitmap = bmp,
-                                annotations = state.annotations,
-                                includeAnnotations = state.showAnnotations,
-                                destFile = stagedFile
-                            )
-                        }
-
-                        if (!stagedOk) false
-                        else com.designviewer.app.android.DocumentSaver
-                            .copyFileToUriSafely(appContext, stagedFile, destUri, requirePdfHeader = true)
-                            .isSuccess
-                    }.getOrDefault(false)
-                } finally {
-                    stagedFile.delete()
-                }
+                com.designviewer.app.android.DocumentSaveCoordinator.stageAndWriteDocumentPdf(
+                    appContext = appContext,
+                    doc = doc,
+                    renderer = renderer,
+                    visibleObjectNumbers = state.aiVisibleLayerIds,
+                    orderedLayersTopToBottom = state.aiOrderedLayers,
+                    activePageIndex = state.currentPageIndex,
+                    annotations = state.annotations,
+                    showAnnotations = state.showAnnotations,
+                    activeVisualBitmap = state.activeVisualBitmap,
+                    targetUri = destUri,
+                    tempPrefix = "vellum_copy_"
+                )
             }
             _uiState.update {
                 it.copy(
@@ -3411,8 +3225,8 @@ class DesignViewerViewModel : ViewModel() {
         _uiState.update {
             it.copy(
                 annotations = snapshot.annotations,
-                canUndoAnnotations = annotationUndoStack.isNotEmpty(),
-                canRedoAnnotations = annotationRedoStack.isNotEmpty(),
+                canUndoAnnotations = annotationHistory.canUndo,
+                canRedoAnnotations = annotationHistory.canRedo,
                 statusMessage = "${strings.snapshotRestoredToast}: ${snapshot.label}",
                 toastHasUndoSketches = true
             )

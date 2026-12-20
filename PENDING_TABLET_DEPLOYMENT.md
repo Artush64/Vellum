@@ -1,7 +1,7 @@
 # Vellum — Pending Physical Tablet Deployment (Galaxy Tab S10+)
 
-**Status:** Pending physical Samsung Galaxy Tab S10+ (`R5GLB2DYTLJ`) reconnection.  
-**Last Physical Tablet Deployment:** Wave 2 baseline (`release_dist/backups/Vellum-v1.0.0-wave2-release.apk`).
+**Status:** Wave 3 signed Release APK installed and launched on Samsung Galaxy Tab S10+ (`R5GLB2DYTLJ`, `SM_X820`) with zero crashes (`PID=28052`, `CRASH_LEN=0`). Manual interactive tablet verification items below remain for hands-on testing.  
+**Last Physical Tablet Deployment:** Wave 3 (`release_dist/Vellum-v1.0.0-release.apk`), previous backups preserved under `release_dist/backups/`.
 
 ---
 

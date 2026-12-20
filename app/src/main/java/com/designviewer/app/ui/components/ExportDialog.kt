@@ -22,12 +22,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.designviewer.app.android.ExportFormat
 import com.designviewer.app.android.ExportScale
 import com.designviewer.app.ui.i18n.LocalStrings
+import com.designviewer.app.ui.testing.DvTestTags
 import com.designviewer.app.ui.theme.DvElevation
 import com.designviewer.app.ui.theme.DvShapes
 import com.designviewer.app.ui.theme.DvType
@@ -46,9 +48,14 @@ fun ExportDialog(
     var scale by remember { mutableStateOf(ExportScale.PRINT_2X) }
     var includeAnnotations by remember { mutableStateOf(hasAnnotations) }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
         DvAnimatedDialogSurface(
-            modifier = Modifier.widthIn(min = 340.dp, max = 440.dp)
+            modifier = Modifier
+                .widthIn(min = 340.dp, max = 440.dp)
+                .testTag(com.designviewer.app.ui.testing.DvTestTags.EXPORT_DIALOG)
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -83,6 +90,7 @@ fun ExportDialog(
                         selected = format,
                         onSelect = { format = it },
                         equalWidth = true,
+                        optionTag = { DvTestTags.exportFormat(it.name) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -98,6 +106,7 @@ fun ExportDialog(
                         selected = scale,
                         onSelect = { scale = it },
                         equalWidth = true,
+                        optionTag = { DvTestTags.exportScale(it.name) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -147,7 +156,8 @@ fun ExportDialog(
                         onClick = {
                             onSaveToPictures(format, scale, includeAnnotations)
                             onDismiss()
-                        }
+                        },
+                        modifier = Modifier.testTag(DvTestTags.EXPORT_SAVE_BTN)
                     )
                 }
             }

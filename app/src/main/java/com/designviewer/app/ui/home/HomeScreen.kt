@@ -1,5 +1,6 @@
 package com.designviewer.app.ui.home
 
+import androidx.activity.compose.BackHandler
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -72,6 +73,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,6 +81,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -106,6 +109,7 @@ import com.designviewer.app.ui.theme.DvType
 import com.designviewer.app.ui.theme.LocalDvColors
 import com.designviewer.app.ui.theme.LocalDvMotion
 import com.designviewer.app.ui.theme.formatBadgeColor
+import com.designviewer.app.ui.testing.DvTestTags
 import kotlinx.coroutines.launch
 
 enum class HomeSortOption {
@@ -201,12 +205,16 @@ fun HomeScreen(
     val colors = LocalDvColors.current
     val scope = rememberCoroutineScope()
 
-    var selectedNav by remember { mutableStateOf(HomeNavSection.ALL) }
-    var isSidebarCollapsed by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedFormat by remember { mutableStateOf<DesignFormat?>(null) }
-    var sortOption by remember { mutableStateOf(HomeSortOption.LAST_OPENED) }
-    var viewMode by remember { mutableStateOf(HomeViewMode.GRID) }
+    var selectedNav by rememberSaveable { mutableStateOf(HomeNavSection.ALL) }
+    var isSidebarCollapsed by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedFormat by rememberSaveable { mutableStateOf<DesignFormat?>(null) }
+    var sortOption by rememberSaveable { mutableStateOf(HomeSortOption.LAST_OPENED) }
+    var viewMode by rememberSaveable { mutableStateOf(HomeViewMode.GRID) }
+
+    BackHandler(enabled = selectedNav != HomeNavSection.ALL) {
+        selectedNav = HomeNavSection.ALL
+    }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
@@ -217,6 +225,7 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize()
             .background(colors.homeBg)
+            .testTag(DvTestTags.HOME_SCREEN)
     ) {
         val isExpandedTablet = maxWidth >= 840.dp
         val isMediumSplitScreen = maxWidth >= 600.dp && !isExpandedTablet
@@ -252,6 +261,7 @@ fun HomeScreen(
                 onOpenRecent = onOpenRecent,
                 onTogglePinRecent = onTogglePinRecent,
                 onRemoveRecent = onRemoveRecent,
+                onClearRecents = onClearRecents,
                 onOpenGuide = onOpenGuide,
                 onOpenBatchExport = onOpenBatchExport,
                 onResetFilters = {
@@ -372,6 +382,7 @@ private fun HomeMainContent(
     onOpenRecent: (RecentFileEntry) -> Unit,
     onTogglePinRecent: (String) -> Unit,
     onRemoveRecent: (String) -> Unit,
+    onClearRecents: () -> Unit = {},
     onOpenGuide: () -> Unit,
     onOpenBatchExport: () -> Unit = {},
     onResetFilters: () -> Unit
@@ -484,7 +495,8 @@ private fun HomeMainContent(
                 leadingIcon = Icons.Default.FolderOpen,
                 primary = true,
                 height = 48.dp,
-                onClick = onOpenFile
+                onClick = onOpenFile,
+                modifier = Modifier.testTag(DvTestTags.HOME_OPEN_FILE_BTN)
             )
         }
 
@@ -579,6 +591,7 @@ private fun HomeMainContent(
                 showGuideButton = false,
                 onPrimaryAction = if (isEmptyPinnedTab) onOpenFile else onResetFilters,
                 onOpenGuide = onOpenGuide,
+                primaryButtonTag = if (isEmptyPinnedTab) null else DvTestTags.HOME_RESET_FILTERS_BTN,
                 modifier = Modifier.weight(1f)
             )
         } else {
@@ -597,7 +610,9 @@ private fun HomeMainContent(
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp),
                         contentPadding = PaddingValues(bottom = 32.dp),
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag(DvTestTags.HOME_GRID)
                     ) {
                         if (pinnedCarouselFiles.isNotEmpty()) {
                             item(span = { GridItemSpan(maxLineSpan) }, key = "sec_pinned_hdr") {
@@ -650,18 +665,31 @@ private fun HomeMainContent(
 
                         if (mainSectionFiles.isNotEmpty()) {
                             item(span = { GridItemSpan(maxLineSpan) }, key = "sec_main_hdr") {
-                                Text(
-                                    text = mainSectionTitle,
-                                    color = colors.text,
-                                    style = DvType.sectionHeading,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
+                                        .fillMaxWidth()
                                         .animateItem(
                                             fadeInSpec = motion.enterTween(),
                                             placementSpec = motion.crispSpring(),
                                             fadeOutSpec = motion.exitTween()
                                         )
                                         .padding(top = if (pinnedCarouselFiles.isNotEmpty()) 6.dp else 0.dp)
-                                )
+                                ) {
+                                    Text(
+                                        text = mainSectionTitle,
+                                        color = colors.text,
+                                        style = DvType.sectionHeading,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (selectedNav == HomeNavSection.RECENT && recentFiles.any { !it.isPinned }) {
+                                        DvTextButton(
+                                            text = strings.clearUnpinnedRecents,
+                                            onClick = onClearRecents,
+                                            modifier = Modifier.testTag(DvTestTags.HOME_CLEAR_RECENTS_BTN)
+                                        )
+                                    }
+                                }
                             }
                             items(mainSectionFiles, key = { "grid_${it.uriString}" }) { entry ->
                                 HomeGalleryCard(
@@ -694,7 +722,9 @@ private fun HomeMainContent(
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(bottom = 32.dp),
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag(DvTestTags.HOME_LIST)
                     ) {
                         if (pinnedCarouselFiles.isNotEmpty()) {
                             item(key = "list_pinned_hdr") {
@@ -747,18 +777,31 @@ private fun HomeMainContent(
 
                         if (mainSectionFiles.isNotEmpty()) {
                             item(key = "list_main_hdr") {
-                                Text(
-                                    text = mainSectionTitle,
-                                    color = colors.text,
-                                    style = DvType.sectionHeading,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
+                                        .fillMaxWidth()
                                         .animateItem(
                                             fadeInSpec = motion.enterTween(),
                                             placementSpec = motion.crispSpring(),
                                             fadeOutSpec = motion.exitTween()
                                         )
                                         .padding(top = if (pinnedCarouselFiles.isNotEmpty()) 4.dp else 0.dp, bottom = 2.dp)
-                                )
+                                ) {
+                                    Text(
+                                        text = mainSectionTitle,
+                                        color = colors.text,
+                                        style = DvType.sectionHeading,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (selectedNav == HomeNavSection.RECENT && recentFiles.any { !it.isPinned }) {
+                                        DvTextButton(
+                                            text = strings.clearUnpinnedRecents,
+                                            onClick = onClearRecents,
+                                            modifier = Modifier.testTag(DvTestTags.HOME_CLEAR_RECENTS_BTN)
+                                        )
+                                    }
+                                }
                             }
                             items(mainSectionFiles, key = { "list_${it.uriString}" }) { entry ->
                                 HomeCompactListRow(
@@ -828,7 +871,9 @@ private fun HomeSearchBar(
                 singleLine = true,
                 textStyle = DvType.body.copy(color = colors.text),
                 cursorBrush = SolidColor(colors.accent),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(DvTestTags.HOME_SEARCH_INPUT)
             )
         }
         if (query.isNotEmpty()) {
@@ -837,7 +882,8 @@ private fun HomeSearchBar(
                 contentDescription = strings.clearSearch,
                 size = DvIconButtonSize.STANDARD,
                 tooltipText = null,
-                onClick = { onQueryChange("") }
+                onClick = { onQueryChange("") },
+                modifier = Modifier.testTag(DvTestTags.HOME_SEARCH_CLEAR)
             )
         }
     }
@@ -882,6 +928,10 @@ private fun FormatFilterPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
+            .testTag(
+                if (format == null) DvTestTags.HOME_FILTER_ALL
+                else DvTestTags.homeFilterFormat(format.name)
+            )
             .height(40.dp)
             .alpha(if (isEmptyFormat) 0.38f else 1f)
             .clip(CircleShape)
@@ -941,6 +991,7 @@ private fun SortDropdownButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
+                .testTag(DvTestTags.HOME_SORT_BTN)
                 .height(48.dp)
                 .clip(DvShapes.control)
                 .background(if (expanded) colors.accentTint else colors.cardSurface)
@@ -1031,6 +1082,7 @@ private fun ViewModeToggle(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
+                    .testTag(DvTestTags.HOME_VIEW_GRID)
                     .size(width = 44.dp, height = 42.dp)
                     .clip(DvShapes.control)
                     .clickable(role = Role.Tab) { onSelectViewMode(HomeViewMode.GRID) }
@@ -1046,6 +1098,7 @@ private fun ViewModeToggle(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
+                    .testTag(DvTestTags.HOME_VIEW_LIST)
                     .size(width = 44.dp, height = 42.dp)
                     .clip(DvShapes.control)
                     .clickable(role = Role.Tab) { onSelectViewMode(HomeViewMode.LIST) }
@@ -1123,6 +1176,7 @@ private fun HomeEmptyState(
     showGuideButton: Boolean,
     onPrimaryAction: () -> Unit,
     onOpenGuide: () -> Unit,
+    primaryButtonTag: String? = null,
     workspaces: List<ProjectWorkspace> = emptyList(),
     onCreateWorkspace: (String) -> Unit = {},
     onDeleteWorkspace: (String) -> Unit = {},
@@ -1141,6 +1195,7 @@ private fun HomeEmptyState(
         modifier = modifier
             .fillMaxWidth()
             .padding(24.dp)
+            .testTag(DvTestTags.HOME_EMPTY_STATE)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1178,7 +1233,8 @@ private fun HomeEmptyState(
                     leadingIcon = Icons.Default.FolderOpen,
                     primary = true,
                     height = 48.dp,
-                    onClick = onPrimaryAction
+                    onClick = onPrimaryAction,
+                    modifier = if (primaryButtonTag != null) Modifier.testTag(primaryButtonTag) else Modifier
                 )
                 if (showGuideButton) {
                     DvTextButton(

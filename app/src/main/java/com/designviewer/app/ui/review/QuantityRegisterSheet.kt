@@ -84,7 +84,11 @@ fun QuantityRegisterSheet(
                             maxLines = 1
                         )
                         Text(
-                            text = "${bundle.measurements.size} measurements · ${bundle.takeoffMarkers.size} counts · ${bundle.issuePins.size} pins",
+                            text = strings.registerSummaryFormat.format(
+                                bundle.measurements.size,
+                                bundle.takeoffMarkers.size,
+                                bundle.issuePins.size
+                            ),
                             color = colors.text3,
                             style = DvType.hint
                         )

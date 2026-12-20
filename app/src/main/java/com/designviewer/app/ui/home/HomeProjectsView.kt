@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.designviewer.app.android.ProjectWorkspace
@@ -50,6 +51,7 @@ import com.designviewer.app.ui.i18n.LocalStrings
 import com.designviewer.app.ui.theme.DvShapes
 import com.designviewer.app.ui.theme.DvType
 import com.designviewer.app.ui.theme.LocalDvColors
+import com.designviewer.app.ui.testing.DvTestTags
 
 @Composable
 fun HomeProjectsView(
@@ -70,7 +72,9 @@ fun HomeProjectsView(
 
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier.fillMaxSize()
+        modifier = modifier
+            .fillMaxSize()
+            .testTag(DvTestTags.HOME_PROJECTS_VIEW)
     ) {
         // Header bar: create offline project + import portable .zip Review Pack
         Row(
@@ -97,7 +101,9 @@ fun HomeProjectsView(
                     singleLine = true,
                     textStyle = DvType.body.copy(color = colors.text),
                     cursorBrush = SolidColor(colors.accent),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(DvTestTags.HOME_PROJECT_NAME_INPUT)
                 )
             }
             DvTextButton(
@@ -112,7 +118,8 @@ fun HomeProjectsView(
                         onCreateWorkspace(trimmed)
                         newName = ""
                     }
-                }
+                },
+                modifier = Modifier.testTag(DvTestTags.HOME_PROJECT_CREATE_BTN)
             )
             DvTextButton(
                 text = strings.importReviewPackZip,

@@ -71,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -113,6 +114,7 @@ import com.designviewer.app.ui.theme.DvShapes
 import com.designviewer.app.ui.theme.DvSpacing
 import com.designviewer.app.ui.theme.DvType
 import com.designviewer.app.ui.theme.LocalDvColors
+import com.designviewer.app.ui.testing.DvTestTags
 import com.designviewer.app.ui.theme.LocalDvMotion
 import com.designviewer.app.ui.theme.MeasureAmber
 import com.designviewer.app.ui.theme.toColor
@@ -214,6 +216,7 @@ fun Model3DViewerPane(
         modifier = modifier
             .fillMaxSize()
             .background(backdrop.toColor())
+            .testTag(DvTestTags.MODEL3D_PANE)
     ) {
         if (isArchicadPlaceholder) {
             Column(
@@ -940,6 +943,7 @@ fun Model3DViewerPane(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier
+                                    .testTag(DvTestTags.MODEL3D_SOLO_BANNER)
                                     .fillMaxWidth()
                                     .clip(DvShapes.control)
                                     .background(colors.accentTint)
@@ -962,7 +966,8 @@ fun Model3DViewerPane(
                         DvSearchField(
                             query = searchQuery,
                             placeholder = strings.searchElementsHint,
-                            onQueryChange = { searchQuery = it }
+                            onQueryChange = { searchQuery = it },
+                            inputTag = DvTestTags.MODEL3D_ELEMENTS_SEARCH
                         )
 
                         Row(
@@ -987,8 +992,18 @@ fun Model3DViewerPane(
                                 selected = partFilter == Elements3DFilter.HIDDEN,
                                 onClick = { partFilter = Elements3DFilter.HIDDEN }
                             )
-                            DvChip(label = strings.showAll, selected = false, onClick = { onSetAllParts(true) })
-                            DvChip(label = strings.hideAll, selected = false, onClick = { onSetAllParts(false) })
+                            DvChip(
+                                label = strings.showAll,
+                                selected = false,
+                                onClick = { onSetAllParts(true) },
+                                modifier = Modifier.testTag(DvTestTags.MODEL3D_SHOW_ALL)
+                            )
+                            DvChip(
+                                label = strings.hideAll,
+                                selected = false,
+                                onClick = { onSetAllParts(false) },
+                                modifier = Modifier.testTag(DvTestTags.MODEL3D_HIDE_ALL)
+                            )
                             if (categoryGroups.size > 1) {
                                 val allExpanded = expandedCategories.size == categoryGroups.size
                                 DvIconButton(
@@ -1144,6 +1159,7 @@ fun Model3DViewerPane(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             modifier = Modifier
+                                                .testTag(DvTestTags.model3dPart(part.id))
                                                 .fillMaxWidth()
                                                 .padding(start = 14.dp, top = 2.dp)
                                                 .height(42.dp)

@@ -26,6 +26,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: DesignViewerViewModel by viewModels()
     private var pendingPhotoPinId: String? = null
     private var pendingExportWorkspace: com.designviewer.app.android.ProjectWorkspace? = null
+    private var pendingExportWorkspaceId: String? = null
     private var pendingRelinkWorkspaceId: String? = null
     private var pendingRelinkDocId: String? = null
 
@@ -60,8 +61,11 @@ class MainActivity : ComponentActivity() {
     private val exportZipLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
     ) { uri: Uri? ->
-        val ws = pendingExportWorkspace
+        val ws = pendingExportWorkspace ?: pendingExportWorkspaceId?.let { id ->
+            viewModel.uiState.value.workspaces.firstOrNull { it.id == id }
+        }
         pendingExportWorkspace = null
+        pendingExportWorkspaceId = null
         if (uri != null && ws != null) viewModel.exportWorkspaceZip(this, ws, uri)
     }
 
@@ -109,6 +113,11 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             cleanupStaleCacheFiles()
             handleIncomingIntent(intent)
+        } else {
+            pendingPhotoPinId = savedInstanceState.getString(KEY_PENDING_PHOTO_PIN)
+            pendingExportWorkspaceId = savedInstanceState.getString(KEY_PENDING_EXPORT_WS)
+            pendingRelinkWorkspaceId = savedInstanceState.getString(KEY_PENDING_RELINK_WS)
+            pendingRelinkDocId = savedInstanceState.getString(KEY_PENDING_RELINK_DOC)
         }
 
         setContent {
@@ -150,6 +159,7 @@ class MainActivity : ComponentActivity() {
                 },
                 onRequestExportWorkspaceZip = { ws ->
                     pendingExportWorkspace = ws
+                    pendingExportWorkspaceId = ws.id
                     exportZipLauncher.launch("${ws.name.replace(' ', '_')}.zip")
                 },
                 onRequestImportWorkspaceZip = {
@@ -240,7 +250,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_PENDING_PHOTO_PIN, pendingPhotoPinId)
+        outState.putString(KEY_PENDING_EXPORT_WS, pendingExportWorkspace?.id ?: pendingExportWorkspaceId)
+        outState.putString(KEY_PENDING_RELINK_WS, pendingRelinkWorkspaceId)
+        outState.putString(KEY_PENDING_RELINK_DOC, pendingRelinkDocId)
+    }
+
     private fun isTabletWidth(): Boolean {
         return resources.configuration.screenWidthDp >= 840
+    }
+
+    companion object {
+        private const val KEY_PENDING_PHOTO_PIN = "pending_photo_pin_id"
+        private const val KEY_PENDING_EXPORT_WS = "pending_export_ws_id"
+        private const val KEY_PENDING_RELINK_WS = "pending_relink_ws_id"
+        private const val KEY_PENDING_RELINK_DOC = "pending_relink_doc_id"
     }
 }

@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +61,7 @@ import com.designviewer.app.ui.theme.DvShapes
 import com.designviewer.app.ui.theme.DvSpacing
 import com.designviewer.app.ui.theme.DvType
 import com.designviewer.app.ui.theme.LocalDvColors
+import com.designviewer.app.ui.testing.DvTestTags
 
 /**
  * Ensures at most one floating popover menu is open at a time.
@@ -125,7 +127,9 @@ fun FilePill(
 
     DvFloatingSurface(
         shape = DvShapes.pill,
-        modifier = modifier.height(DvSpacing.pillHeight)
+        modifier = modifier
+            .height(DvSpacing.pillHeight)
+            .testTag(DvTestTags.FILE_PILL)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -135,7 +139,8 @@ fun FilePill(
             DvIconButton(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = strings.backToFiles,
-                onClick = onGoHome
+                onClick = onGoHome,
+                modifier = Modifier.testTag(DvTestTags.FILE_PILL_BACK)
             )
 
             Spacer(modifier = Modifier.width(4.dp))
@@ -181,7 +186,8 @@ fun FilePill(
                         size = DvIconButtonSize.COMPACT,
                         tintOverride = colors.accent,
                         backgroundOverride = colors.solid,
-                        onClick = onOpenFileInfo
+                        onClick = onOpenFileInfo,
+                        modifier = Modifier.testTag(DvTestTags.FILE_PILL_INFO_BTN)
                     )
                 }
             }
@@ -274,7 +280,8 @@ fun ActionPill(
                     onClick = {
                         onSetActiveMenu(ActiveFloatingMenu.NONE)
                         onToggleSidePanel()
-                    }
+                    },
+                    modifier = Modifier.testTag(DvTestTags.ACTION_PILL_LAYERS)
                 )
             } else {
                 DvTextButton(
@@ -284,7 +291,8 @@ fun ActionPill(
                     onClick = {
                         onSetActiveMenu(ActiveFloatingMenu.NONE)
                         onToggleSidePanel()
-                    }
+                    },
+                    modifier = Modifier.testTag(DvTestTags.ACTION_PILL_LAYERS)
                 )
             }
 
@@ -313,7 +321,8 @@ fun ActionPill(
                             if (activeMenu == ActiveFloatingMenu.SHARE) ActiveFloatingMenu.NONE
                             else ActiveFloatingMenu.SHARE
                         )
-                    }
+                    },
+                    modifier = Modifier.testTag(DvTestTags.ACTION_PILL_SHARE)
                 )
                 if (activeMenu == ActiveFloatingMenu.SHARE) {
                     Popup(
@@ -406,7 +415,8 @@ fun ActionPill(
                 onClick = {
                     onSetActiveMenu(ActiveFloatingMenu.NONE)
                     onEnterPresentation()
-                }
+                },
+                modifier = Modifier.testTag(DvTestTags.ACTION_PILL_PRESENTATION)
             )
 
             // More Menu (Open file, Theme toggle, Quick Guide, Settings)
@@ -420,7 +430,8 @@ fun ActionPill(
                             if (activeMenu == ActiveFloatingMenu.MORE) ActiveFloatingMenu.NONE
                             else ActiveFloatingMenu.MORE
                         )
-                    }
+                    },
+                    modifier = Modifier.testTag(DvTestTags.ACTION_PILL_MORE)
                 )
                 if (activeMenu == ActiveFloatingMenu.MORE) {
                     Popup(

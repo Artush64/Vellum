@@ -104,7 +104,7 @@ fun GisContextDialog(
                 ) {
                     Text(
                         text = geoLayer?.let { "${it.name} · ${it.features.size} features (${it.crs.epsg})" }
-                            ?: "No GeoJSON / GeoPackage loaded",
+                            ?: strings.noGeoFileLoaded,
                         color = colors.text,
                         style = DvType.bodyMedium
                     )

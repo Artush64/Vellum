@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.designviewer.app.model.CanvasToolMode
+import com.designviewer.app.ui.testing.DvTestTags
 import com.designviewer.app.ui.components.DvFloatingSurface
 import com.designviewer.app.ui.components.rejectPalmTouches
 import com.designviewer.app.ui.i18n.LocalStrings
@@ -128,7 +130,8 @@ fun ToolRail(
                         hintLabel = hintLabel,
                         selected = activeTool == mode,
                         onRightSide = onRightSide,
-                        onClick = { onSelectTool(mode) }
+                        onClick = { onSelectTool(mode) },
+                        modifier = Modifier.testTag(DvTestTags.toolRailItem(mode.name))
                     )
                 }
             }
@@ -144,7 +147,8 @@ private fun ToolRailItem(
     hintLabel: String,
     selected: Boolean,
     onRightSide: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
     val motion = LocalDvMotion.current
@@ -177,7 +181,7 @@ private fun ToolRailItem(
     val bg by animateColorAsState(targetBg, tween(motion.fastMs), label = "railBg")
     val tint by animateColorAsState(targetTint, tween(motion.fastMs), label = "railTint")
 
-    Box(contentAlignment = Alignment.Center) {
+    Box(contentAlignment = Alignment.Center, modifier = modifier) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
