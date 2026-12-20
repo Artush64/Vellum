@@ -97,7 +97,9 @@ object ReviewPackageExporter {
                 while (true) {
                     val entry = zis.nextEntry ?: break
                     entryCount++
-                    if (entryCount > MAX_ENTRY_COUNT || entries.containsKey(entry.name)) {
+                    if (entryCount > MAX_ENTRY_COUNT || entries.containsKey(entry.name) ||
+                        entry.name.contains("..") || entry.name.contains('\\') || entry.name.startsWith("/")
+                    ) {
                         throw IllegalArgumentException("Invalid review package entries")
                     }
                     if (!entry.isDirectory) {
@@ -141,7 +143,8 @@ object ReviewPackageExporter {
             return ReviewPackImportResult(false, errorMessage = "Invalid manifest header")
         }
 
-        // Verify SHA-256 digest for every listed entry before committing
+        // Verify SHA-256 digest for every listed entry before committing, and reject any unhashed entries
+        val hashedEntries = HashSet<String>()
         for (line in manLines) {
             if (!line.startsWith("HASH|")) continue
             val cols = line.split('|')
@@ -152,6 +155,12 @@ object ReviewPackageExporter {
                 ?: return ReviewPackImportResult(false, errorMessage = "Incomplete zip: missing $entryName")
             if (sha256Hex(payload) != expectedHash) {
                 return ReviewPackImportResult(false, errorMessage = "Checksum mismatch on $entryName")
+            }
+            hashedEntries.add(entryName)
+        }
+        for (entryName in entries.keys) {
+            if (entryName != "manifest.dvpack" && entryName !in hashedEntries) {
+                return ReviewPackImportResult(false, errorMessage = "Manifest missing checksum for $entryName")
             }
         }
 

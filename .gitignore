@@ -1,0 +1,30 @@
+# Gradle & Build
+.gradle/
+.kotlin/
+build/
+**/build/
+local.properties
+
+# Keystores & Signing Secrets
+keystore/
+keystore.properties
+*.jks
+*.keystore
+
+# IDE & OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Companion PyInstaller artifacts
+companion/dist/
+companion/build/
+companion/*.spec
+
+# Xcode derived build outputs
+iosApp/*.xcodeproj/
+iosApp/build/
+iosApp/DerivedData/
+.gstack/
+release_dist/

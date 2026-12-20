@@ -218,7 +218,9 @@ fun HomeScreen(
             .fillMaxSize()
             .background(colors.homeBg)
     ) {
-        val isLandscapeTablet = maxWidth >= 840.dp
+        val isExpandedTablet = maxWidth >= 840.dp
+        val isMediumSplitScreen = maxWidth >= 600.dp && !isExpandedTablet
+        val showRailOrSidebar = isExpandedTablet || isMediumSplitScreen
 
         val mainContent: @Composable () -> Unit = {
             HomeMainContent(
@@ -230,8 +232,8 @@ fun HomeScreen(
                 selectedFormat = selectedFormat,
                 sortOption = sortOption,
                 viewMode = viewMode,
-                isLandscapeTablet = isLandscapeTablet,
-                showDrawerButton = !isLandscapeTablet,
+                isLandscapeTablet = isExpandedTablet,
+                showDrawerButton = !showRailOrSidebar,
                 loadThumbnail = loadThumbnail,
                 workspaces = workspaces,
                 onCreateWorkspace = onCreateWorkspace,
@@ -262,7 +264,7 @@ fun HomeScreen(
             )
         }
 
-        if (isLandscapeTablet) {
+        if (showRailOrSidebar) {
             Row(modifier = Modifier.fillMaxSize()) {
                 HomeSidebar(
                     selectedSection = selectedNav,
@@ -270,10 +272,12 @@ fun HomeScreen(
                     pinnedCount = pinnedCount,
                     projectsCount = workspaces.size,
                     showBridgeSync = showBridgeSync,
-                    isCollapsed = isSidebarCollapsed,
-                    showCollapseButton = true,
+                    themeMode = themeMode,
+                    isCollapsed = if (isMediumSplitScreen) true else isSidebarCollapsed,
+                    showCollapseButton = isExpandedTablet,
                     onSelectSection = { selectedNav = it },
                     onToggleCollapse = { isSidebarCollapsed = !isSidebarCollapsed },
+                    onToggleTheme = onToggleTheme,
                     onOpenGuide = onOpenGuide,
                     onOpenInteractiveTour = onOpenInteractiveTour,
                     onOpenBatchExport = onOpenBatchExport,
@@ -298,6 +302,7 @@ fun HomeScreen(
                             pinnedCount = pinnedCount,
                             projectsCount = workspaces.size,
                             showBridgeSync = showBridgeSync,
+                            themeMode = themeMode,
                             isCollapsed = false,
                             showCollapseButton = false,
                             onSelectSection = {
@@ -305,6 +310,7 @@ fun HomeScreen(
                                 scope.launch { drawerState.close() }
                             },
                             onToggleCollapse = {},
+                            onToggleTheme = onToggleTheme,
                             onOpenGuide = {
                                 scope.launch { drawerState.close() }
                                 onOpenGuide()
