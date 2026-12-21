@@ -179,7 +179,14 @@ struct BridgeSyncSheet: View {
         do {
             let st = try await BridgeClient.fetchStatus(baseUrl: url, pin: pin)
             let list = try await BridgeClient.fetchFiles(baseUrl: url, pin: pin)
-            store.saveBridgeCredentials(host: url, pin: pin)
+            guard store.saveBridgeCredentials(host: url, pin: pin) else {
+                status = nil
+                files = []
+                showManual = true
+                errorMsg = store.bridgeCredentialError ?? "Could not securely save Bridge PIN to Keychain."
+                isConnecting = false
+                return
+            }
             status = st
             files = list
             showManual = false

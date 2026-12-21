@@ -7,6 +7,7 @@ import com.designviewer.app.android.ProjectDataStore
 import com.designviewer.app.android.ProjectWorkspace
 import com.designviewer.app.android.ProjectWorkspaceStore
 import com.designviewer.app.android.ReviewPackageExporter
+import com.designviewer.app.android.VellumBridgeClient
 import com.designviewer.app.model.AiDocument
 import com.designviewer.app.model.AiLayer
 import com.designviewer.app.model.AiOcpPatchInfo
@@ -172,5 +173,109 @@ class SecurityHardeningTest {
         val outText = destFile.readText(StandardCharsets.US_ASCII)
         assertTrue(outText.startsWith("%PDF-1.4"))
         assertTrue(outText.contains("%%EOF"))
+    }
+
+    @Test
+    fun bridgeClientAllowsOnlyLocalLanAndLoopbackHosts() {
+        val allowed = listOf(
+            "localhost",
+            "localhost.",
+            "127.0.0.1",
+            "127.0.1.5",
+            "::1",
+            "[::1]",
+            "10.0.0.1",
+            "10.255.255.254",
+            "172.16.0.1",
+            "172.31.255.254",
+            "192.168.1.42",
+            "169.254.10.20",
+            "fe80::1",
+            "fe80::1%wlan0",
+            "fd12:3456:789a::1",
+            "::ffff:192.168.1.10",
+            "studio-mac.local",
+            "workstation-01.local."
+        )
+        for (host in allowed) {
+            assertTrue("Expected allowed local host: $host", VellumBridgeClient.isAllowedLocalHost(host, allowLoopback = true))
+        }
+
+        // Loopback disabled check
+        assertFalse(VellumBridgeClient.isAllowedLocalHost("127.0.0.1", allowLoopback = false))
+        assertFalse(VellumBridgeClient.isAllowedLocalHost("localhost", allowLoopback = false))
+        assertFalse(VellumBridgeClient.isAllowedLocalHost("::1", allowLoopback = false))
+        assertFalse(VellumBridgeClient.isAllowedLocalHost("::ffff:127.0.0.1", allowLoopback = false))
+
+        val rejected = listOf(
+            "",
+            "8.8.8.8",
+            "1.1.1.1",
+            "0.0.0.0",
+            "172.15.255.255",
+            "172.32.0.1",
+            "192.169.1.1",
+            "2001:4860:4860::8888",
+            "2606:4700:4700::1111",
+            "::",
+            "::ffff:8.8.8.8",
+            "example.com",
+            "evil.example.local.com",
+            "evil.com.local",
+            ".local",
+            "bad..local",
+            "-bad.local",
+            "224.0.0.1",
+            "255.255.255.255",
+            "100.64.0.1",
+            "ff02::1",
+            "012.0.0.1",
+            "0x7f000001",
+            "2130706433"
+        )
+        for (host in rejected) {
+            assertFalse("Expected rejected host: $host", VellumBridgeClient.isAllowedLocalHost(host, allowLoopback = true))
+        }
+
+        // Full URL validation (including embedded credentials rejection)
+        assertEquals("http://192.168.1.5:8765/api/health", VellumBridgeClient.validateBridgeUrl("http://192.168.1.5:8765/api/health").toString())
+        assertEquals("http://[fd00::1]:8765/api/health", VellumBridgeClient.validateBridgeUrl("http://[fd00::1]:8765/api/health").toString())
+        assertEquals("https://bridge.example.com/api/health", VellumBridgeClient.validateBridgeUrl("https://bridge.example.com/api/health").toString())
+        assertTrue(runCatching { VellumBridgeClient.validateBridgeUrl("http://example.com:8765/api/health") }.isFailure)
+        assertTrue(runCatching { VellumBridgeClient.validateBridgeUrl("http://8.8.8.8:8765/api/health") }.isFailure)
+        assertTrue(runCatching { VellumBridgeClient.validateBridgeUrl("http://[2001:4860:4860::8888]:8765/api/health") }.isFailure)
+        assertTrue(runCatching { VellumBridgeClient.validateBridgeUrl("http://user:pass@192.168.1.5:8765/api/health") }.isFailure)
+        assertTrue(runCatching { VellumBridgeClient.validateBridgeUrl("http://192.168.1.5@8.8.8.8:8765/api/health") }.isFailure)
+        assertTrue(runCatching { VellumBridgeClient.validateBridgeUrl("ftp://192.168.1.5/file") }.isFailure)
+    }
+
+    @Test
+    fun bridgeClientDoesNotFollowRedirectsToPublicHosts() {
+        val server = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+        val port = server.localPort
+        val worker = Thread {
+            try {
+                server.accept().use { sock ->
+                    val reader = sock.getInputStream().bufferedReader(StandardCharsets.US_ASCII)
+                    var line = reader.readLine()
+                    while (!line.isNullOrEmpty()) {
+                        line = reader.readLine()
+                    }
+                    val resp = "HTTP/1.1 302 Found\r\nLocation: http://8.8.8.8/steal\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    sock.getOutputStream().write(resp.toByteArray(StandardCharsets.US_ASCII))
+                    sock.getOutputStream().flush()
+                }
+            } catch (_: Exception) {
+            } finally {
+                runCatching { server.close() }
+            }
+        }
+        worker.start()
+
+        val result = VellumBridgeClient.fetchStatus("http://127.0.0.1:$port", pin = "987654")
+        worker.join(2000L)
+        assertTrue("HTTP 302 redirect must fail instead of forwarding PIN", result.isFailure)
+        val msg = result.exceptionOrNull()?.message.orEmpty()
+        assertTrue("Expected non-2xx HTTP 302 failure, got: $msg", msg.contains("302"))
     }
 }

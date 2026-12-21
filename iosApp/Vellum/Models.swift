@@ -115,8 +115,13 @@ final class OfflineLibraryStore: ObservableObject {
     @Published var pencilOnlyDrawing: Bool = true
     @Published var savedBridgeHost: String = ""
     @Published var savedBridgePin: String = ""
+    @Published var isBridgePinPersisted: Bool = false
+    @Published var bridgeCredentialError: String?
 
     private let fm = FileManager.default
+    private let keychain: SecretKeychainStoring
+    private let userDefaults: UserDefaults
+    private let bridgePinAccount = "vellum_bridge_pin"
 
     var palette: DvPalette {
         themeMode == .dark ? .dark : .light
@@ -127,7 +132,7 @@ final class OfflineLibraryStore: ObservableObject {
     }
 
     var offlineDirectory: URL {
-        let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first!
+        let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory
         let dir = docs.appendingPathComponent("VellumOffline", isDirectory: true)
         if !fm.fileExists(atPath: dir.path) {
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -141,7 +146,12 @@ final class OfflineLibraryStore: ObservableObject {
 
     private let prefsKey = "vellum_ios_prefs_v1"
 
-    init() {
+    init(
+        keychain: SecretKeychainStoring = KeychainStore(),
+        userDefaults: UserDefaults = .standard
+    ) {
+        self.keychain = keychain
+        self.userDefaults = userDefaults
         loadPrefs()
         loadIndex()
     }
@@ -205,30 +215,97 @@ final class OfflineLibraryStore: ObservableObject {
         saveIndex()
     }
 
-    func saveBridgeCredentials(host: String, pin: String) {
-        savedBridgeHost = host
-        savedBridgePin = pin
-        savePrefs()
+    /// Persists Bridge host and pairing PIN securely.
+    /// Returns `true` only when Keychain persistence/verification (or deletion for an empty PIN) succeeds.
+    /// On failure, leaves existing valid in-memory/legacy credentials untouched so nothing is lost.
+    /// If Keychain verification fails and rollback also fails, `isBridgePinPersisted` is cleared and
+    /// `bridgeCredentialError` reports the explicit rollback failure.
+    func saveBridgeCredentials(host: String, pin: String) -> Bool {
+        do {
+            if pin.isEmpty {
+                try keychain.delete(account: bridgePinAccount)
+                isBridgePinPersisted = false
+            } else {
+                try keychain.saveAndVerify(pin, account: bridgePinAccount)
+                isBridgePinPersisted = true
+            }
+            savedBridgeHost = host
+            savedBridgePin = pin
+            bridgeCredentialError = nil
+            // Remove any legacy plaintext PIN only after Keychain succeeded & verified.
+            scrubLegacyBridgePinFromDefaults()
+            savePrefs()
+            return true
+        } catch {
+            if case KeychainError.rollbackFailed = error {
+                isBridgePinPersisted = false
+            }
+            bridgeCredentialError = error.localizedDescription
+            return false
+        }
     }
 
     func savePrefs() {
-        let dict: [String: String] = [
+        var dict: [String: String] = [
             "theme": themeMode.rawValue,
             "lang": language.rawValue,
             "pencilOnly": pencilOnlyDrawing ? "1" : "0",
-            "bridgeHost": savedBridgeHost,
-            "bridgePin": savedBridgePin
+            "bridgeHost": savedBridgeHost
         ]
-        UserDefaults.standard.set(dict, forKey: prefsKey)
+        // Never write bridgePin to UserDefaults. If a legacy PIN could not be migrated yet,
+        // preserve that pre-existing legacy entry untouched so it is not silently lost.
+        if let existing = userDefaults.dictionary(forKey: prefsKey) as? [String: String],
+           let legacyPin = existing["bridgePin"], !legacyPin.isEmpty, bridgeCredentialError != nil {
+            dict["bridgePin"] = legacyPin
+        }
+        userDefaults.set(dict, forKey: prefsKey)
+    }
+
+    private func scrubLegacyBridgePinFromDefaults() {
+        guard var existing = userDefaults.dictionary(forKey: prefsKey) as? [String: String],
+              existing["bridgePin"] != nil else {
+            return
+        }
+        existing.removeValue(forKey: "bridgePin")
+        userDefaults.set(existing, forKey: prefsKey)
     }
 
     private func loadPrefs() {
-        guard let dict = UserDefaults.standard.dictionary(forKey: prefsKey) as? [String: String] else { return }
-        if let t = dict["theme"], let m = StudioThemeMode(rawValue: t) { themeMode = m }
-        if let l = dict["lang"], let lang = VellumLanguage(rawValue: l) { language = lang }
-        if let p = dict["pencilOnly"] { pencilOnlyDrawing = (p != "0") }
-        savedBridgeHost = dict["bridgeHost"] ?? ""
-        savedBridgePin = dict["bridgePin"] ?? ""
+        let legacyDict = userDefaults.dictionary(forKey: prefsKey) as? [String: String]
+        if let dict = legacyDict {
+            if let t = dict["theme"], let m = StudioThemeMode(rawValue: t) { themeMode = m }
+            if let l = dict["lang"], let lang = VellumLanguage(rawValue: l) { language = lang }
+            if let p = dict["pencilOnly"] { pencilOnlyDrawing = (p != "0") }
+            savedBridgeHost = dict["bridgeHost"] ?? ""
+        }
+
+        let legacyPin = legacyDict?["bridgePin"] ?? ""
+        do {
+            if let kcPin = try keychain.read(account: bridgePinAccount) {
+                savedBridgePin = kcPin
+                isBridgePinPersisted = !kcPin.isEmpty
+                if !legacyPin.isEmpty {
+                    scrubLegacyBridgePinFromDefaults()
+                }
+            } else if !legacyPin.isEmpty {
+                // Migrate legacy plaintext PIN into Keychain and verify read-back before scrubbing.
+                try keychain.saveAndVerify(legacyPin, account: bridgePinAccount)
+                savedBridgePin = legacyPin
+                isBridgePinPersisted = true
+                scrubLegacyBridgePinFromDefaults()
+            } else {
+                savedBridgePin = ""
+                isBridgePinPersisted = false
+            }
+            bridgeCredentialError = nil
+        } catch {
+            // Keep existing PIN in memory and leave legacy UserDefaults intact so nothing is lost.
+            isBridgePinPersisted = false
+            if !legacyPin.isEmpty {
+                savedBridgePin = legacyPin
+            }
+            bridgeCredentialError = error.localizedDescription
+        }
     }
 
     private func loadIndex() {

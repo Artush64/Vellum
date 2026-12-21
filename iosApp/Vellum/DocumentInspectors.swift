@@ -9,6 +9,7 @@ struct RasterOrSvgViewer: View {
     @EnvironmentObject var store: OfflineLibraryStore
     @State private var uiImage: UIImage?
     @State private var svgContent: String?
+    @State private var svgError: String?
     @State private var markupMode = false
     @State private var canvasView = PKCanvasView()
 
@@ -21,6 +22,12 @@ struct RasterOrSvgViewer: View {
             if file.format == .svg, let svg = svgContent {
                 SvgWebView(svgHtml: svg)
                     .ignoresSafeArea(edges: .bottom)
+            } else if file.format == .svg, let err = svgError {
+                Text(err)
+                    .font(.body)
+                    .foregroundColor(p.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(32)
             } else if let img = uiImage {
                 ZoomableImageWithPencil(
                     image: img,
@@ -57,12 +64,20 @@ struct RasterOrSvgViewer: View {
             }
         }
         .task(id: url) {
-            if file.format == .svg, let text = try? String(contentsOf: url, encoding: .utf8) {
-                svgContent = """
-                <html><head><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=8.0,user-scalable=yes">
-                <style>html,body{margin:0;padding:16px;background:transparent;display:flex;align-items:center;justify-content:center;min-height:100vh;}svg{max-width:100%;height:auto;}</style>
-                </head><body>\(text)</body></html>
-                """
+            if file.format == .svg {
+                svgError = nil
+                svgContent = nil
+                guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+                    svgError = store.language == .nl ? "Kon SVG-bestand niet lezen." : "Could not read SVG file."
+                    return
+                }
+                do {
+                    svgContent = try SvgSecurity.wrapSanitizedHtml(text)
+                } catch {
+                    svgError = store.language == .nl
+                        ? "Dit SVG-bestand kon niet veilig worden weergegeven: \(error.localizedDescription)"
+                        : "This SVG file could not be displayed safely: \(error.localizedDescription)"
+                }
             } else if let data = try? Data(contentsOf: url) {
                 uiImage = UIImage(data: data)
             }
@@ -70,16 +85,366 @@ struct RasterOrSvgViewer: View {
     }
 }
 
+enum SvgSecurityError: Error, LocalizedError, Equatable {
+    case emptyInput
+    case dtdOrEntityForbidden
+    case invalidRootElement
+    case malformedXml(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .emptyInput:
+            return "SVG file is empty."
+        case .dtdOrEntityForbidden:
+            return "SVG DTD and entity declarations are not permitted."
+        case .invalidRootElement:
+            return "File root element is not <svg>."
+        case .malformedXml(let msg):
+            return "Malformed SVG XML (\(msg))."
+        }
+    }
+}
+
+/// Allowlist-based XML sanitizer for offline SVG rendering inside a JS-disabled,
+/// CSP-restricted `WKWebView`. Rejects DTDs, entities, scripts, embedded documents,
+/// event handlers, and external URLs (including CSS `url(...)` and `@import`).
+enum SvgSecurity {
+    static let contentSecurityPolicy =
+        "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; script-src 'none'; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none';"
+
+    private static let allowedElements: Set<String> = [
+        "svg", "g", "defs", "title", "desc",
+        "path", "rect", "circle", "ellipse", "line", "polyline", "polygon",
+        "text", "tspan",
+        "lineargradient", "radialgradient", "stop",
+        "clippath", "mask", "pattern", "symbol", "use", "image", "style"
+    ]
+
+    private static let allowedAttributes: Set<String> = [
+        "id", "class", "style", "xmlns", "xmlns:xlink", "version",
+        "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry",
+        "dx", "dy", "width", "height", "viewbox", "preserveaspectratio",
+        "d", "points", "transform",
+        "fill", "fill-opacity", "fill-rule",
+        "stroke", "stroke-opacity", "stroke-width", "stroke-linecap",
+        "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset",
+        "opacity", "color", "display", "visibility",
+        "clip-path", "clip-rule", "mask",
+        "font-family", "font-size", "font-weight", "font-style", "text-anchor", "dominant-baseline", "letter-spacing",
+        "offset", "stop-color", "stop-opacity",
+        "gradientunits", "gradienttransform", "spreadmethod", "fx", "fy",
+        "patternunits", "patterncontentunits", "patterntransform",
+        "href", "xlink:href"
+    ]
+
+    static func sanitizeSvg(_ rawSvg: String) throws -> String {
+        let trimmed = rawSvg.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let data = trimmed.data(using: .utf8) else {
+            throw SvgSecurityError.emptyInput
+        }
+        let upper = trimmed.uppercased()
+        if upper.contains("<!DOCTYPE") || upper.contains("<!ENTITY") {
+            throw SvgSecurityError.dtdOrEntityForbidden
+        }
+
+        let sanitizer = SvgAllowlistParser()
+        let parser = XMLParser(data: data)
+        parser.shouldProcessNamespaces = false
+        parser.shouldReportNamespacePrefixes = false
+        parser.shouldResolveExternalEntities = false
+        parser.delegate = sanitizer
+
+        let ok = parser.parse()
+        if let err = sanitizer.fatalError {
+            throw err
+        }
+        if !ok {
+            let reason = parser.parserError?.localizedDescription ?? "parse failed"
+            throw SvgSecurityError.malformedXml(reason)
+        }
+        guard sanitizer.sawSvgRoot else {
+            throw SvgSecurityError.invalidRootElement
+        }
+        return sanitizer.output
+    }
+
+    static func wrapSanitizedHtml(_ rawSvg: String) throws -> String {
+        let safeSvg = try sanitizeSvg(rawSvg)
+        return """
+        <html><head>
+        <meta http-equiv="Content-Security-Policy" content="\(contentSecurityPolicy)">
+        <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=8.0,user-scalable=yes">
+        <style>html,body{margin:0;padding:16px;background:transparent;display:flex;align-items:center;justify-content:center;min-height:100vh;}svg{max-width:100%;height:auto;}</style>
+        </head><body>\(safeSvg)</body></html>
+        """
+    }
+
+    fileprivate static func isSafeCss(_ css: String) -> Bool {
+        // Conservatively reject CSS escapes, comments, and control characters
+        // so obfuscated keywords (e.g. `\69 mport`, `ur/*x*/l(...)`) cannot bypass checks.
+        if css.contains("\\") || css.contains("/*") || css.contains("*/") {
+            return false
+        }
+        for scalar in css.unicodeScalars {
+            if scalar.value < 0x20 && scalar != "\t" && scalar != "\n" && scalar != "\r" {
+                return false
+            }
+        }
+
+        let lower = css.lowercased()
+        let forbidden = [
+            "@import", "@font-face", "@charset", "@namespace",
+            "expression(", "javascript:", "vbscript:", "behavior:", "-moz-binding",
+            "http:", "https:", "file:", "ftp:", "data:", "//", "src:"
+        ]
+        if forbidden.contains(where: { lower.contains($0) }) {
+            return false
+        }
+
+        // Check every url(...) call: reject unclosed parens and allow ONLY local fragment IDs (e.g. url(#gradient1)).
+        if let openRx = try? NSRegularExpression(pattern: "(?i)\\burl\\s*\\(") {
+            let fullRange = NSRange(css.startIndex..., in: css)
+            let matches = openRx.matches(in: css, range: fullRange)
+            guard let idRx = try? NSRegularExpression(pattern: "^#[A-Za-z_][A-Za-z0-9_.:-]*$") else {
+                return false
+            }
+            for match in matches {
+                guard let afterOpen = Range(match.range, in: css)?.upperBound else { return false }
+                guard let closeIdx = css[afterOpen...].firstIndex(of: ")") else { return false }
+                let inner = css[afterOpen..<closeIdx]
+                    .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\"'")))
+                let innerRange = NSRange(inner.startIndex..., in: inner)
+                if idRx.firstMatch(in: inner, range: innerRange) == nil {
+                    return false
+                }
+            }
+        }
+        return true
+    }
+
+    fileprivate static func sanitizeAttribute(elementLower: String, name: String, value: String) -> String? {
+        let lowerName = name.lowercased()
+        if lowerName.hasPrefix("on") { return nil }
+        guard allowedAttributes.contains(lowerName) else { return nil }
+
+        if lowerName == "style" {
+            return isSafeCss(value) ? value : nil
+        }
+        if lowerName == "href" || lowerName == "xlink:href" {
+            let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if v.hasPrefix("#") && v.count >= 2 {
+                return v
+            }
+            if elementLower == "image" && isSafeRasterDataUri(v) {
+                return v
+            }
+            return nil
+        }
+        if lowerName == "fill" || lowerName == "stroke" || lowerName == "clip-path" || lowerName == "mask" {
+            return isSafeCss(value) ? value : nil
+        }
+        let lowerValue = value.lowercased()
+        if lowerValue.contains("javascript:") || lowerValue.contains("vbscript:") {
+            return nil
+        }
+        return value
+    }
+
+    fileprivate static func isSafeRasterDataUri(_ value: String) -> Bool {
+        let lower = value.lowercased()
+        return lower.hasPrefix("data:image/png;base64,") ||
+            lower.hasPrefix("data:image/jpeg;base64,") ||
+            lower.hasPrefix("data:image/jpg;base64,") ||
+            lower.hasPrefix("data:image/webp;base64,")
+    }
+
+    fileprivate static func escapeXml(_ s: String) -> String {
+        s.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "'", with: "&#39;")
+    }
+
+    fileprivate static func isAllowedElement(_ lower: String) -> Bool {
+        allowedElements.contains(lower)
+    }
+}
+
+private final class SvgAllowlistParser: NSObject, XMLParserDelegate {
+    var output = ""
+    var fatalError: SvgSecurityError?
+    var sawSvgRoot = false
+    private var elementStack: [String] = []
+    private var skippedDepth = 0
+    private var isFirstElement = true
+    private var styleBuffer = ""
+
+    func parser(
+        _ parser: XMLParser,
+        didStartElement elementName: String,
+        namespaceURI: String?,
+        qualifiedName qName: String?,
+        attributes attributeDict: [String: String] = [:]
+    ) {
+        let lower = elementName.lowercased()
+        if isFirstElement {
+            isFirstElement = false
+            guard lower == "svg" else {
+                fatalError = .invalidRootElement
+                parser.abortParsing()
+                return
+            }
+            sawSvgRoot = true
+        }
+
+        if skippedDepth > 0 || !SvgSecurity.isAllowedElement(lower) {
+            skippedDepth += 1
+            return
+        }
+
+        elementStack.append(lower)
+        if lower == "style" {
+            styleBuffer = ""
+        }
+        output.append("<")
+        output.append(elementName)
+        for (attrName, attrVal) in attributeDict.sorted(by: { $0.key < $1.key }) {
+            if let safeVal = SvgSecurity.sanitizeAttribute(elementLower: lower, name: attrName, value: attrVal) {
+                output.append(" ")
+                output.append(attrName)
+                output.append("=\"")
+                output.append(SvgSecurity.escapeXml(safeVal))
+                output.append("\"")
+            }
+        }
+        output.append(">")
+    }
+
+    func parser(
+        _ parser: XMLParser,
+        didEndElement elementName: String,
+        namespaceURI: String?,
+        qualifiedName qName: String?
+    ) {
+        if skippedDepth > 0 {
+            skippedDepth -= 1
+            return
+        }
+        if let open = elementStack.popLast(), open == elementName.lowercased() {
+            if open == "style" {
+                // Validate the entire buffered <style> body atomically to prevent chunk-splitting bypasses.
+                if SvgSecurity.isSafeCss(styleBuffer) {
+                    output.append(SvgSecurity.escapeXml(styleBuffer))
+                }
+                styleBuffer = ""
+            }
+            output.append("</")
+            output.append(elementName)
+            output.append(">")
+        }
+    }
+
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        guard skippedDepth == 0 else { return }
+        if elementStack.last == "style" {
+            styleBuffer.append(string)
+            return
+        }
+        output.append(SvgSecurity.escapeXml(string))
+    }
+
+    func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
+        guard skippedDepth == 0 else { return }
+        guard elementStack.last == "style" else { return }
+        guard let text = String(data: CDATABlock, encoding: .utf8) else {
+            fatalError = .malformedXml("Invalid UTF-8 in CDATA")
+            parser.abortParsing()
+            return
+        }
+        styleBuffer.append(text)
+    }
+
+    func parser(
+        _ parser: XMLParser,
+        foundElementDeclarationWithName elementName: String,
+        model: String
+    ) {
+        fatalError = .dtdOrEntityForbidden
+        parser.abortParsing()
+    }
+
+    func parser(
+        _ parser: XMLParser,
+        foundInternalEntityDeclarationWithName name: String,
+        value: String?
+    ) {
+        fatalError = .dtdOrEntityForbidden
+        parser.abortParsing()
+    }
+
+    func parser(
+        _ parser: XMLParser,
+        foundExternalEntityDeclarationWithName name: String,
+        publicID: String?,
+        systemID: String?
+    ) {
+        fatalError = .dtdOrEntityForbidden
+        parser.abortParsing()
+    }
+
+    func parser(
+        _ parser: XMLParser,
+        foundUnparsedEntityDeclarationWithName name: String,
+        publicID: String?,
+        systemID: String?,
+        notationName: String?
+    ) {
+        fatalError = .dtdOrEntityForbidden
+        parser.abortParsing()
+    }
+}
+
 private struct SvgWebView: UIViewRepresentable {
     let svgHtml: String
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeUIView(context: Context) -> WKWebView {
-        let wv = WKWebView()
+        let prefs = WKWebpagePreferences()
+        prefs.allowsContentJavaScript = false
+        let config = WKWebViewConfiguration()
+        config.defaultWebpagePreferences = prefs
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+
+        let wv = WKWebView(frame: .zero, configuration: config)
         wv.isOpaque = false
         wv.backgroundColor = .clear
+        wv.navigationDelegate = context.coordinator
         return wv
     }
+
     func updateUIView(_ uiView: WKWebView, context: Context) {
-        uiView.loadHTMLString(svgHtml, baseURL: nil)
+        if context.coordinator.lastLoadedHtml != svgHtml {
+            context.coordinator.lastLoadedHtml = svgHtml
+            uiView.loadHTMLString(svgHtml, baseURL: nil)
+        }
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        var lastLoadedHtml: String?
+
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+        ) {
+            if let url = navigationAction.request.url, url.absoluteString != "about:blank" {
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
+        }
     }
 }
 

@@ -79,22 +79,113 @@ object VellumBridgeClient {
         return withScheme.trimEnd('/')
     }
 
+    /**
+     * Checks whether [host] is a permitted local/LAN destination for cleartext Bridge HTTP.
+     *
+     * Security limitation: single-label mDNS `.local` hostnames (`<device>.local`, RFC 6762)
+     * are accepted for desktop convenience, but a `.local` name is NOT cryptographically
+     * guaranteed to resolve to a private address on a hostile network. Pre-connect DNS
+     * resolution is intentionally avoided here because resolving once in app code and then
+     * re-resolving inside `HttpURLConnection` creates a TOCTOU / DNS-rebinding window;
+     * preferring direct RFC1918/ULA numeric IPs (which discovery returns) avoids DNS altogether.
+     */
     internal fun isAllowedLocalHost(host: String, allowLoopback: Boolean = true): Boolean {
-        val clean = host.trim().lowercase().trim('[', ']')
-        if (clean.isEmpty()) return false
-        if (clean == "localhost" || clean.endsWith(".local")) return true
-        if (clean == "::1") return allowLoopback
+        val stripped = host.trim().lowercase().trim('[', ']')
+        if (stripped.isEmpty()) return false
+        val withoutZone = stripped.substringBefore('%')
+        if (withoutZone.isEmpty()) return false
 
-        val parts = clean.split('.')
-        if (parts.size == 4 && parts.all { it.toIntOrNull() in 0..255 }) {
-            val a = parts[0].toInt()
-            val b = parts[1].toInt()
-            if (a == 10) return true
-            if (a == 172 && b in 16..31) return true
-            if (a == 192 && b == 168) return true
-            if (a == 169 && b == 254) return true
-            if (a == 127) return allowLoopback
-            return false
+        if (withoutZone == "localhost" || withoutZone == "localhost.") {
+            return allowLoopback
+        }
+
+        if (isValidMdnsLocalHost(withoutZone)) {
+            return true
+        }
+
+        // Strict dotted-quad IPv4 literal check (rejects octal/hex/single-integer obfuscation)
+        parseStrictIpv4Bytes(withoutZone)?.let { ipv4 ->
+            return isAllowedLocalIpv4Bytes(ipv4, allowLoopback)
+        }
+
+        // Structural IPv6 literal check (no DNS lookup because we verify literal syntax first)
+        if (withoutZone.contains(':') && isIpv6LiteralSyntax(withoutZone)) {
+            val addr = runCatching { InetAddress.getByName(withoutZone) }.getOrNull() ?: return false
+            val bytes = addr.address ?: return false
+            return when (bytes.size) {
+                4 -> isAllowedLocalIpv4Bytes(bytes, allowLoopback) // IPv4-mapped IPv6 (e.g. ::ffff:192.168.1.10)
+                16 -> isAllowedLocalIpv6Bytes(bytes, allowLoopback)
+                else -> false
+            }
+        }
+        return false
+    }
+
+    private fun isValidMdnsLocalHost(host: String): Boolean {
+        val trimmed = host.removeSuffix(".")
+        if (!trimmed.endsWith(".local")) return false
+        val labels = trimmed.split('.')
+        // Restrict strictly to single-label RFC 6762 mDNS names (<device>.local)
+        if (labels.size != 2) return false
+        return labels.all { label ->
+            label.isNotEmpty() &&
+                label.length <= 63 &&
+                !label.startsWith('-') &&
+                !label.endsWith('-') &&
+                label.all { ch -> ch in 'a'..'z' || ch in '0'..'9' || ch == '-' }
+        }
+    }
+
+    private fun parseStrictIpv4Bytes(host: String): ByteArray? {
+        val parts = host.split('.')
+        if (parts.size != 4) return null
+        val out = ByteArray(4)
+        for (i in 0..3) {
+            val p = parts[i]
+            if (p.isEmpty() || p.length > 3 || !p.all { it in '0'..'9' }) return null
+            if (p.length > 1 && p[0] == '0') return null // reject octal-style leading zeroes
+            val v = p.toIntOrNull() ?: return null
+            if (v !in 0..255) return null
+            out[i] = v.toByte()
+        }
+        return out
+    }
+
+    private fun isAllowedLocalIpv4Bytes(bytes: ByteArray, allowLoopback: Boolean): Boolean {
+        val a = bytes[0].toInt() and 0xFF
+        val b = bytes[1].toInt() and 0xFF
+        return when {
+            a == 10 -> true // RFC1918 10.0.0.0/8
+            a == 172 && b in 16..31 -> true // RFC1918 172.16.0.0/12
+            a == 192 && b == 168 -> true // RFC1918 192.168.0.0/16
+            a == 169 && b == 254 -> true // RFC3927 Link-local 169.254.0.0/16
+            a == 127 -> allowLoopback // RFC1122 Loopback 127.0.0.0/8
+            else -> false
+        }
+    }
+
+    private fun isIpv6LiteralSyntax(host: String): Boolean {
+        return host.all { ch -> ch in '0'..'9' || ch in 'a'..'f' || ch == ':' || ch == '.' }
+    }
+
+    private fun isAllowedLocalIpv6Bytes(bytes: ByteArray, allowLoopback: Boolean): Boolean {
+        // Loopback ::1
+        val isLoopback = (0 until 15).all { bytes[it].toInt() == 0 } && bytes[15].toInt() == 1
+        if (isLoopback) return allowLoopback
+
+        val b0 = bytes[0].toInt() and 0xFF
+        val b1 = bytes[1].toInt() and 0xFF
+        // Link-local fe80::/10
+        if (b0 == 0xFE && (b1 and 0xC0) == 0x80) return true
+        // Unique local address (ULA) fc00::/7
+        if ((b0 and 0xFE) == 0xFC) return true
+
+        // IPv4-mapped IPv6 ::ffff:a.b.c.d
+        val isV4Mapped = (0 until 10).all { bytes[it].toInt() == 0 } &&
+            (bytes[10].toInt() and 0xFF) == 0xFF &&
+            (bytes[11].toInt() and 0xFF) == 0xFF
+        if (isV4Mapped) {
+            return isAllowedLocalIpv4Bytes(bytes.copyOfRange(12, 16), allowLoopback)
         }
         return false
     }
@@ -103,6 +194,7 @@ object VellumBridgeClient {
         val normalized = normalizeBaseUrl(rawUrl)
         require(normalized.isNotEmpty()) { "Bridge URL is empty" }
         val url = URL(normalized)
+        require(url.userInfo == null) { "Bridge URL must not contain embedded credentials" }
         val scheme = url.protocol.lowercase()
         require(scheme == "https" || (scheme == "http" && isAllowedLocalHost(url.host, allowLoopback = true))) {
             "Cleartext HTTP is only allowed for local LAN Vellum Bridge hosts"

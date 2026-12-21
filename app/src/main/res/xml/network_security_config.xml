@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Allow cleartext only for local-LAN Vellum Bridge IP endpoints; enforce HTTPS on all cloud API domains -->
+    <!--
+      Android's XML network-security-config does NOT support CIDR IP ranges (e.g., 192.168.0.0/16,
+      10.0.0.0/8, fe80::/10). Setting base-config cleartextTrafficPermitted="false" would break
+      local Wi-Fi Vellum Bridge HTTP connections while Bridge uses local-network HTTP (no mandatory TLS yet).
+      Application-layer enforcement in VellumBridgeClient.validateBridgeUrl() and ProjectAiCloudClient.postJson()
+      strictly rejects cleartext HTTP to any non-LAN/public IP or hostname, rejects embedded userInfo,
+      and disables HTTP redirects so X-Vellum-Pin cannot be forwarded to public hosts.
+      Caveat: single-label `.local` mDNS names are permitted by name only (not guaranteed private on hostile DNS).
+      Known cloud API domains below are additionally locked to HTTPS at the platform layer.
+    -->
     <base-config cleartextTrafficPermitted="true" />
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="true">googleapis.com</domain>

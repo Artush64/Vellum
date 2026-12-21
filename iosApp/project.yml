@@ -33,11 +33,28 @@ targets:
       - sdk: ModelIO.framework
       - sdk: WebKit.framework
       - sdk: UniformTypeIdentifiers.framework
+      - sdk: Security.framework
+  VellumTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: VellumTests
+    dependencies:
+      - target: Vellum
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vellumstudio.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Automatic
 schemes:
   Vellum:
     build:
       targets:
         Vellum: all
+    test:
+      config: Debug
+      targets:
+        - VellumTests
     run:
       config: Debug
     archive:

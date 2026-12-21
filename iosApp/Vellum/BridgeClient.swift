@@ -110,6 +110,10 @@ enum BridgeClient {
         return Array(found.values).sorted { $0.machineName < $1.machineName }
     }
 
+    private static let nonRedirectingSession: URLSession = {
+        URLSession(configuration: .ephemeral, delegate: NoRedirectDelegate(), delegateQueue: nil)
+    }()
+
     static func normalizeBaseUrl(_ raw: String) -> String {
         var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         while trimmed.hasSuffix("/") { trimmed.removeLast() }
@@ -118,6 +122,115 @@ enum BridgeClient {
             trimmed = "http://\(trimmed)"
         }
         return trimmed
+    }
+
+    /// Validates whether [host] is a permitted local/LAN destination for cleartext Bridge HTTP.
+    ///
+    /// Security limitation: single-label RFC 6762 `.local` hostnames (`<device>.local`) are accepted
+    /// for convenience, but a `.local` name is NOT guaranteed to resolve to a private address on a
+    /// hostile network. Pre-connect DNS resolution is intentionally avoided to prevent TOCTOU /
+    /// DNS-rebinding mismatches between validation and `URLSession`; preferring numeric RFC1918/ULA
+    /// IPs (returned by UDP discovery) avoids DNS resolution entirely.
+    static func isAllowedLocalHost(_ host: String, allowLoopback: Bool = true) -> Bool {
+        var clean = host.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if clean.hasPrefix("[") && clean.hasSuffix("]") {
+            clean = String(clean.dropFirst().dropLast())
+        }
+        if let pct = clean.firstIndex(of: "%") {
+            clean = String(clean[..<pct])
+        }
+        guard !clean.isEmpty else { return false }
+
+        if clean == "localhost" || clean == "localhost." {
+            return allowLoopback
+        }
+        if isValidMdnsLocalHost(clean) {
+            return true
+        }
+
+        // Structural IPv4 check via inet_pton (rejects octal/hex/single-integer obfuscation)
+        var v4 = in_addr()
+        if inet_pton(AF_INET, clean, &v4) == 1 {
+            return isAllowedLocalIpv4(v4, allowLoopback: allowLoopback)
+        }
+
+        // Structural IPv6 check via inet_pton (loopback ::1, link-local fe80::/10, ULA fc00::/7, IPv4-mapped)
+        var v6 = in6_addr()
+        if inet_pton(AF_INET6, clean, &v6) == 1 {
+            return isAllowedLocalIpv6(v6, allowLoopback: allowLoopback)
+        }
+        return false
+    }
+
+    static func validateBridgeURL(_ raw: String) throws -> URL {
+        let normalized = normalizeBaseUrl(raw)
+        guard !normalized.isEmpty, let url = URL(string: normalized), let scheme = url.scheme?.lowercased() else {
+            throw NSError(domain: "VellumBridge", code: 400, userInfo: [NSLocalizedDescriptionKey: "Invalid Bridge URL"])
+        }
+        guard url.user == nil && url.password == nil else {
+            throw NSError(domain: "VellumBridge", code: 400, userInfo: [NSLocalizedDescriptionKey: "Bridge URL must not contain embedded credentials"])
+        }
+        let host = url.host ?? ""
+        guard scheme == "https" || (scheme == "http" && isAllowedLocalHost(host, allowLoopback: true)) else {
+            throw NSError(
+                domain: "VellumBridge",
+                code: 403,
+                userInfo: [NSLocalizedDescriptionKey: "Cleartext HTTP is only allowed for local LAN Vellum Bridge hosts"]
+            )
+        }
+        return url
+    }
+
+    private static func isValidMdnsLocalHost(_ host: String) -> Bool {
+        let trimmed = host.hasSuffix(".") ? String(host.dropLast()) : host
+        guard trimmed.hasSuffix(".local") else { return false }
+        let labels = trimmed.split(separator: ".", omittingEmptySubsequences: false)
+        // Restrict strictly to single-label RFC 6762 mDNS names (<device>.local)
+        guard labels.count == 2 else { return false }
+        return labels.allSatisfy { label in
+            guard !label.isEmpty, label.count <= 63, !label.hasPrefix("-"), !label.hasSuffix("-") else {
+                return false
+            }
+            return label.unicodeScalars.allSatisfy { s in
+                (s.value >= 97 && s.value <= 122) || (s.value >= 48 && s.value <= 57) || s == "-"
+            }
+        }
+    }
+
+    private static func isAllowedLocalIpv4(_ addr: in_addr, allowLoopback: Bool) -> Bool {
+        let bytes = withUnsafeBytes(of: addr.s_addr) { Array($0) }
+        guard bytes.count == 4 else { return false }
+        let a = bytes[0]
+        let b = bytes[1]
+        if a == 10 { return true }                       // RFC1918 10.0.0.0/8
+        if a == 172 && (16...31).contains(b) { return true } // RFC1918 172.16.0.0/12
+        if a == 192 && b == 168 { return true }          // RFC1918 192.168.0.0/16
+        if a == 169 && b == 254 { return true }          // RFC3927 Link-local 169.254.0.0/16
+        if a == 127 { return allowLoopback }             // RFC1122 Loopback 127.0.0.0/8
+        return false
+    }
+
+    private static func isAllowedLocalIpv6(_ addr: in6_addr, allowLoopback: Bool) -> Bool {
+        let bytes = withUnsafeBytes(of: addr) { Array($0) }
+        guard bytes.count == 16 else { return false }
+        if bytes[0..<15].allSatisfy({ $0 == 0 }) && bytes[15] == 1 {
+            return allowLoopback // ::1
+        }
+        if bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0x80 {
+            return true // fe80::/10 link-local
+        }
+        if (bytes[0] & 0xFE) == 0xFC {
+            return true // fc00::/7 ULA
+        }
+        if bytes[0..<10].allSatisfy({ $0 == 0 }) && bytes[10] == 0xFF && bytes[11] == 0xFF {
+            let a = bytes[12], b = bytes[13]
+            if a == 10 { return true }
+            if a == 172 && (16...31).contains(b) { return true }
+            if a == 192 && b == 168 { return true }
+            if a == 169 && b == 254 { return true }
+            if a == 127 { return allowLoopback }
+        }
+        return false
     }
 
     static func fetchStatus(baseUrl: String, pin: String) async throws -> BridgeStatus {
@@ -194,8 +307,8 @@ enum BridgeClient {
         body: Data? = nil,
         timeout: TimeInterval = 8
     ) async throws -> Data {
-        let root = normalizeBaseUrl(baseUrl)
-        guard let url = URL(string: "\(root)\(path)") else {
+        let rootUrl = try validateBridgeURL(baseUrl)
+        guard let url = URL(string: "\(rootUrl.absoluteString)\(path)") else {
             throw NSError(domain: "VellumBridge", code: 400, userInfo: [NSLocalizedDescriptionKey: "Invalid Bridge URL"])
         }
         var req = URLRequest(url: url, timeoutInterval: timeout)
@@ -208,13 +321,25 @@ enum BridgeClient {
             req.httpBody = body
             req.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         }
-        let (data, resp) = try await URLSession.shared.data(for: req)
+        let (data, resp) = try await nonRedirectingSession.data(for: req)
         if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             let errObj = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
             let msg = (errObj?["error"] as? String) ?? (errObj?["message"] as? String) ?? "HTTP \(http.statusCode)"
             throw NSError(domain: "VellumBridge", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
         }
         return data
+    }
+}
+
+private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
     }
 }
 
