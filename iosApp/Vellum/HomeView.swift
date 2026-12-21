@@ -40,7 +40,7 @@ struct HomeView: View {
                 }
             } else {
                 NavigationSplitView {
-                    List(selection: $section) {
+                    List {
                         HStack(spacing: 10) {
                             Image("BrandMark")
                                 .resizable()
@@ -52,9 +52,9 @@ struct HomeView: View {
                         .listRowBackground(Color.clear)
 
                         Section {
-                            Label(s.allFiles, systemImage: "folder").tag(SidebarSection.all)
-                            Label(s.pinned, systemImage: "pin").tag(SidebarSection.pinned)
-                            Label(s.recent, systemImage: "clock").tag(SidebarSection.recent)
+                            sidebarRow(title: s.allFiles, systemImage: "folder", target: .all, palette: p)
+                            sidebarRow(title: s.pinned, systemImage: "pin", target: .pinned, palette: p)
+                            sidebarRow(title: s.recent, systemImage: "clock", target: .recent, palette: p)
                         }
 
                         Section {
@@ -209,6 +209,26 @@ struct HomeView: View {
         } message: {
             Text(importError ?? "")
         }
+    }
+
+    private func sidebarRow(
+        title: String,
+        systemImage: String,
+        target: SidebarSection,
+        palette: DvPalette
+    ) -> some View {
+        let isSelected = section == target
+        return Button {
+            section = target
+        } label: {
+            Label(title, systemImage: systemImage)
+                .foregroundColor(isSelected ? palette.accent : palette.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(isSelected ? palette.accent.opacity(0.16) : Color.clear)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

@@ -293,7 +293,7 @@ struct IdmlTextViewer: View {
         }
     }
 
-    private static func extractReadableIdmlStrings(data: Data) -> String {
+    private nonisolated static func extractReadableIdmlStrings(data: Data) -> String {
         // Lightweight ZIP local entry inflation using Apple Compression framework
         var cursor = 0
         let bytes = [UInt8](data)
@@ -346,7 +346,7 @@ struct IdmlTextViewer: View {
         return texts.joined(separator: "\n\n")
     }
 
-    private static func inflateRawDeflate(_ compressed: Data) -> Data? {
+    private nonisolated static func inflateRawDeflate(_ compressed: Data) -> Data? {
         let cap = max(262_144, compressed.count * 16)
         let dst = UnsafeMutablePointer<UInt8>.allocate(capacity: cap)
         defer { dst.deallocate() }
