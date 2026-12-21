@@ -237,7 +237,13 @@ DesignViewer/
 ## 7. Native iPadOS / iOS Port (`iosApp/`)
 
 - **Stack:** SwiftUI + Metal (`Model3DViewer.swift` with perspective/ortho presets) + PDFKit + PencilKit (`PdfAiViewer.swift`) + VoiceOver accessibility + Vellum Bridge LAN discovery (`BridgeClient.swift`, `BridgeSyncSheet.swift`).
-- **Project Generation & CI:** Defined in `iosApp/project.yml` (XcodeGen) and compiled automatically on GitHub Actions `macos-15` via `.github/workflows/ios-build.yml`, producing a downloadable `Vellum-iPadOS.ipa` artifact ready for Sideloadly/AltStore testing or App Store Connect submission.
+- **Project Generation & CI:** Defined in `iosApp/project.yml` (XcodeGen) and compiled automatically on GitHub Actions `macos-15` via `.github/workflows/ios-build.yml`, producing an unsigned `Vellum-iPadOS.ipa` artifact ready for Sideloadly/AltStore sideloading or future App Store Connect signing.
+- **First Successful Automated iPadOS CI Build (`Artush64/Vellum`):**
+  - **Workflow:** `Build Vellum iPadOS` — Run `50714555550` (**SUCCESS**)
+  - **Commit:** `e8ef92f3ce500a116fc75177ecbbe463ea2f7a56`
+  - **Artifact:** `Vellum-iPadOS-IPA` (~`2.56 MB`, expires `21 March 2027`)
+  - **Verified:** XcodeGen project generation, Release configuration compilation (after replacing iOS-incompatible `List(selection:)` in `HomeView.swift`, marking stateless `IdmlTextViewer` helpers `nonisolated` in `DocumentInspectors.swift`, and switching `.github/workflows/ios-build.yml` to use the runner's preinstalled Xcode with runtime diagnostics), and unsigned IPA packaging/upload.
+  - **Not yet verified on physical iPad:** Code signing, installation via Sideloadly/AltStore/TestFlight, and real-device runtime/UI/PencilKit/Metal functionality.
 
 ---
 
@@ -264,6 +270,7 @@ Set-Location 'C:\Users\artus\.gemini\antigravity\scratch\DesignViewer'
   - `release_dist/Vellum-v1.0.0-release.aab` (`jarsigner -verify` verified)
   - `release_dist/backups/` (preserved Wave 2 and Pre-Wave 3 release backups)
   - `release_dist/play_store_icon_512.png`
+- **iPadOS CI Build (`Artush64/Vellum`):** GitHub Actions run `50714555550` (`Build Vellum iPadOS`, commit `e8ef92f3ce500a116fc75177ecbbe463ea2f7a56`) **SUCCESS** — uploaded unsigned `Vellum-iPadOS-IPA` (~`2.56 MB`, expires `21 March 2027`). Compilation and IPA packaging are verified; signing, installation, and physical iPad functionality are **not yet verified**.
 - **Physical Tablet Verification (`R5GLB2DYTLJ` — Samsung Galaxy Tab S10+ `SM-X820`, Android 17 / API 37, `1752×2800`, `320 dpi`, `120 Hz`):**
   - Verified 10 sequential `ACTION_VIEW` `content://` format switches (`PDF -> AI -> PSD -> INDD -> IDML -> DAE -> OBJ -> STL -> GLB -> PDF -> Home/Resume`) with `CRASH_LEN=0`, `Activities: 1`, `AppContexts: 5`, peak PSS `269,318 KB`, and post-resume PSS `152,243 KB` (below `154,161 KB` baseline).
   - Baseline `gfxinfo`: `p50=5ms`, `p90=10ms`, `p99=61ms`, `Janky frames=3 (1.80%)`.

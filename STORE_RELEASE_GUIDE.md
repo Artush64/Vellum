@@ -36,6 +36,13 @@ Generated in `release_dist/`:
 
 Because iOS `.ipa` binaries must be compiled with Apple's Xcode toolchain (macOS only), this repository includes a ready-to-run **GitHub Actions `macos-15` workflow** (`.github/workflows/ios-build.yml`) plus the complete native SwiftUI + Metal + PDFKit + PencilKit project (`iosApp/`):
 
+> **Verified CI Build Status (`Artush64/Vellum`):**
+> - **Workflow:** `Build Vellum iPadOS` — GitHub Actions run **`50714555550`** (**SUCCESS**)
+> - **Commit:** `e8ef92f3ce500a116fc75177ecbbe463ea2f7a56`
+> - **Artifact:** `Vellum-iPadOS-IPA` (~`2.56 MB`, expires `21 March 2027`)
+> - **Resolution:** The previous Xcode simulator runtime mismatch during `CompileAssetCatalog` was resolved by using the `macos-15` runner's preinstalled Xcode and logging its active SDK/runtime versions.
+> - **Verified vs Pending:** XcodeGen project generation, Release compilation, and unsigned IPA packaging/upload are **verified**. Code signing, device installation (Sideloadly/AltStore/TestFlight), and real-device iPad functionality are **not yet verified**.
+
 ### A. Build & Install on Your iPad Without Owning a Mac
 1. Push this repository to a **GitHub** repo (private or public).
 2. On GitHub, open the **Actions** tab → select **Build Vellum iPadOS** → click **Run workflow**.
