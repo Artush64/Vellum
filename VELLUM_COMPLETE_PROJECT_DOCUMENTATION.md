@@ -126,7 +126,9 @@ All core parsers live in pure Kotlin (`app/src/main/java/com/designviewer/app/pa
 ### Architectural Pattern
 - **Single-ViewModel Unidirectional Data Flow:** `DesignViewerViewModel` exposes one immutable `StateFlow<ViewerUiState>`. UI composables are stateless consumers receiving state + event lambdas.
 - **Strict Threading:** File I/O, disk caching, ZIP/PDF patching, and bridge HTTP run on `Dispatchers.IO`; PSD compositing, scale detection, raycasting, and 3D parsing run on `Dispatchers.Default`; Compose UI runs on `Dispatchers.Main`.
-- **Zero Heavy Third-Party Dependencies:** No Room, no Hilt/Dagger, no Retrofit/OkHttp—minimal APK footprint (~2.5 MB release APK) using Kotlin Coroutines, Compose BOM `2024.11.00`, `material-icons-extended`, `HttpURLConnection`, and `org.json`.
+- **Architectural Refactoring (Wave 3):** Pure-Kotlin bounded `UndoRedoHistory` (`30` layer / `40` annotation depth) and `CanvasDomainOps` (`strokeHitsPoint`, `orderSignatureFor`, `collectAncestorOcgIds`, `cyclePsdLayerVisibility`, `estimateLoadedFileSize`, `buildExportBaseName`) extracted from `DesignViewerViewModel`; `DocumentSaveCoordinator` and `DocumentExportCoordinator` isolate SAF PDF writes and bitmap/PDF exports with `try/finally { recycle() }`.
+- **State Persistence & Navigation:** `DesignViewerApp.kt` and `HomeScreen.kt` preserve modal/navigation/filter state with `rememberSaveable` and hierarchical `BackHandler`; `MainActivity.kt` persists pending SAF/photo-pin IDs across `onSaveInstanceState`; `BatchExportDialog.kt` posts progress updates to the main thread; `HomeScreen.kt` wires `onClearRecents` for unpinned recents; `ExportDialog`, `SaveViewPresetDialog`, and error dialogs use `DialogProperties(usePlatformDefaultWidth = false)`; `PageNavigatorDialog.kt` provides a `40.dp` bookmark touch target.
+- **Zero Heavy Third-Party Dependencies:** No Room, no Hilt/Dagger, no Retrofit/OkHttp—minimal APK footprint using Kotlin Coroutines, Compose BOM `2024.11.00`, `material-icons-extended`, `HttpURLConnection`, and `org.json` (plus `ui-test-junit4` / `ui-test-manifest` for instrumented Compose UI tests).
 
 ### Directory Map
 ```text
@@ -164,9 +166,10 @@ DesignViewer/
         │   │                                # xml/network_security_config.xml
         │   └── java/com/designviewer/app/
         │       ├── MainActivity.kt
-        │       ├── android/                 # 20 Android service & persistence classes
-        │       ├── model/                   # 12 pure-Kotlin domain & math files
-        │       ├── parser/                  # 12 pure-Kotlin format parsers
+        │       ├── android/                 # Android services, persistence & Save/Export coordinators
+        │       │                            # (DocumentSaveCoordinator, DocumentExportCoordinator, etc.)
+        │       ├── model/                   # Pure-Kotlin domain, UndoRedoHistory & CanvasDomainOps
+        │       ├── parser/                  # Pure-Kotlin format parsers (SafeXml, ColladaParser, etc.)
         │       └── ui/
         │           ├── DesignViewerApp.kt
         │           ├── DesignViewerViewModel.kt
@@ -182,10 +185,12 @@ DesignViewer/
         │           ├── layers/              # FloatingLayersPanel.kt
         │           ├── review/              # QuantityRegisterSheet, ReviewPinsSheet,
         │           │                        # PageNavigatorDialog, GisContextDialog
+        │           ├── testing/             # DvTestTags.kt (centralized Compose UI test tags)
         │           ├── theme/               # Theme.kt (DvColors, DvType, DvShapes, DvSpacing, DvMotionTokens)
         │           └── viewers/             # AiViewerPane, PsdViewerPane, InddViewerPane, IdmlViewerPane,
         │                                    # SimpleImageViewerPane, Model3DViewerPane, Model3DGlSurface
-        └── test/java/com/designviewer/app/   # 20 JUnit4 test suites (82 unit tests)
+        ├── androidTest/java/com/designviewer/app/ # AndroidRuntimeValidationTest & ComposeUiJourneysTest
+        └── test/java/com/designviewer/app/        # 24 JUnit4 test suites (107 unit tests)
 ```
 
 ---
@@ -250,25 +255,20 @@ Set-Location 'C:\Users\artus\.gemini\antigravity\scratch\DesignViewer'
 .\gradlew.bat testDebugUnitTest assembleDebug assembleRelease bundleRelease --no-daemon
 ```
 
-### Current Verified Baseline
-- **Unit Tests:** **82 / 82 passed (`0` failures, `0` errors, `0` skipped)** across **20** JUnit4 test suites (`AiParserTest`, `DocumentIdentityAndPersistenceTest`, `ExtraFormatsTest`, `GeoAndRevisionCompareTest`, `HomeGalleryTest`, `IdmlParserTest`, `InddParserTest`, `LayerDragTargetTest`, `LayerReorderTest`, `Model3DAdvancedTest`, `Model3DParserTest`, `ProStudioToolsTest`, `PsdParserTest`, `QolFeaturesTest`, `ScaleDetectorTest`, `StilleStudioPhase1Test`, `StilleStudioPhase2Test`, `StilleStudioPhase3Test`, `StudioHardeningAndProTest`, `VellumBridgeClientTest`).
-- **Null-Safety Invariant:** `0` `!!` non-null assertions across `app/src/main/java`.
+### Current Verified Baseline (Wave 4 — Physical Device Validation & Reliability)
+- **JVM Unit Tests:** **111 / 111 passed (`0` failures, `0` errors, `0` skipped)** across **25** JUnit4 test suites (adding `Wave4ReliabilityTest.kt` for `.dae` Home classification, all 4 3D fixtures, density-scaled palm threshold, and locale file-size formatting).
+- **Instrumented Android & Compose UI Tests (`DesignViewer_Tablet` API 35 emulator):** **13 / 13 passed (`0` failed, `0` skipped)** (`5` `AndroidRuntimeValidationTest` + `6` `ComposeUiJourneysTest` + `2` `Wave4AndroidReliabilityTest` covering multi-pointer stylus-at-index-1 palm rejection and multi-page `AiPdfRenderer` switching/recycling).
+- **Static & Bridge Checks:** `MAIN_BANG_ASSERTIONS=0` across `app/src/main/java`; `python -m py_compile companion/vellum_bridge.py` exited `0`; live `vellum_bridge.py` HTTP test confirmed `200` `/api/health`, `401` missing/bad PIN, `200` authorized `/api/files` & `/api/download/plan.obj`, and `400` path-traversal rejection.
 - **Signed Release Deliverables (`release_dist/`):**
-  - `release_dist/Vellum-v1.0.0-release.apk` (verified with `apksigner verify --print-certs`, exit `0`)
-  - `release_dist/Vellum-v1.0.0-playstore.aab` (verified with `jarsigner -verify`, exit `0`)
+  - `release_dist/Vellum-v1.0.0-release.apk` (`apksigner verify` exit `0`)
+  - `release_dist/Vellum-v1.0.0-release.aab` (`jarsigner -verify` verified)
+  - `release_dist/backups/` (preserved Wave 2 and Pre-Wave 3 release backups)
   - `release_dist/play_store_icon_512.png`
-- **Live Tablet Deployment (`R5GLB2DYTLJ` — Samsung Galaxy Tab S10+):**
-  ```powershell
-  $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
-  & $adb -s R5GLB2DYTLJ install -r app\build\outputs\apk\debug\app-debug.apk
-  & $adb -s R5GLB2DYTLJ push release_dist\Vellum-v1.0.0-release.apk /sdcard/Download/Vellum-v1.0.0-release.apk
-  & $adb -s R5GLB2DYTLJ logcat -c
-  & $adb -s R5GLB2DYTLJ shell am force-stop com.designviewer.app
-  & $adb -s R5GLB2DYTLJ shell am start -n com.designviewer.app/.MainActivity
-  & $adb -s R5GLB2DYTLJ shell pidof com.designviewer.app
-  & $adb -s R5GLB2DYTLJ logcat -d -b crash
-  ```
-  > **Strict Device Rule:** Never capture screenshots (`adb screencap`) on the user's tablet.
+- **Physical Tablet Verification (`R5GLB2DYTLJ` — Samsung Galaxy Tab S10+ `SM-X820`, Android 17 / API 37, `1752×2800`, `320 dpi`, `120 Hz`):**
+  - Verified 10 sequential `ACTION_VIEW` `content://` format switches (`PDF -> AI -> PSD -> INDD -> IDML -> DAE -> OBJ -> STL -> GLB -> PDF -> Home/Resume`) with `CRASH_LEN=0`, `Activities: 1`, `AppContexts: 5`, peak PSS `269,318 KB`, and post-resume PSS `152,243 KB` (below `154,161 KB` baseline).
+  - Baseline `gfxinfo`: `p50=5ms`, `p90=10ms`, `p99=61ms`, `Janky frames=3 (1.80%)`.
+  - Updated Wave 4 Release APK installed in-place (`Success`, `PID=23186`, `CRASH=0`) and re-tested on `DAE` (`72,240 KB`), `PDF` (`120,651 KB`), and `PSD` (`140,027 KB`).
+  - See `docs/LEARNING_LOG.md` for plain-English explanations of the Android concepts validated in Wave 4.
 
 ---
 
@@ -276,10 +276,10 @@ Set-Location 'C:\Users\artus\.gemini\antigravity\scratch\DesignViewer'
 
 ### Guardrails
 1. **No `!!` assertions** in `app/src/main/java`.
-2. **Bilingual parity:** Every new UI string must be added to `AppStrings` (EN + NL) and asserted non-blank in `StudioHardeningAndProTest.kt`.
+2. **Bilingual parity:** Every new UI string must be added to `AppStrings` (EN + NL) and asserted non-blank in `StudioHardeningAndProTest.kt` and `Wave3ModularityTest.kt`.
 3. **Dual-theme contrast:** Never stack `colors.soft` on `colors.soft`; always use `cardSurface`, `solid`, `accent`, or explicit contrast borders.
 4. **String formatting safety:** Never chain `.format(...)` after string `+` concatenation or pass interpolated `%` text into `String.format(...)`.
-5. **Pure-Kotlin unit testability:** Keep `model/` and `parser/` free of `android.*` and `org.json` so JVM unit tests run accurately.
+5. **Pure-Kotlin unit testability:** Keep `model/` and `parser/` free of `android.*` and `org.json` so JVM unit tests run accurately, and keep UI test tags centralized in `DvTestTags.kt`.
 6. **Keyboard shortcut isolation:** Keep `anyModalOpen` updated in `DesignViewerApp.kt` so text fields never trigger DeX canvas shortcuts.
 7. **GL lifecycle safety:** Never animate `graphicsLayer` on the `GLSurfaceView` `AndroidView` itself, and keep `compiledDocRef` synchronized with VBO disposal.
 

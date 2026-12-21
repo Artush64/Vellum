@@ -1,7 +1,7 @@
 # Vellum — Pending Physical Tablet Deployment (Galaxy Tab S10+)
 
-**Status:** Wave 3 signed Release APK installed and launched on Samsung Galaxy Tab S10+ (`R5GLB2DYTLJ`, `SM_X820`) with zero crashes (`PID=28052`, `CRASH_LEN=0`). Manual interactive tablet verification items below remain for hands-on testing.  
-**Last Physical Tablet Deployment:** Wave 3 (`release_dist/Vellum-v1.0.0-release.apk`), previous backups preserved under `release_dist/backups/`.
+**Status:** Wave 4 signed Release APK installed in-place and verified on Samsung Galaxy Tab S10+ (`R5GLB2DYTLJ`, `SM-X820`, Android 17 / API 37) with zero crashes (`PID=23186`, `CRASH_LEN=0`). Manual hands-on S Pen drawing, Gallery visual export check, and external Archicad 30 + Tapir checks remain below.  
+**Last Physical Tablet Deployment:** Wave 4 (`release_dist/Vellum-v1.0.0-release.apk`), previous backups preserved under `release_dist/backups/`.
 
 ---
 
@@ -39,7 +39,7 @@ $adb = "$env:ANDROID_HOME\platform-tools\adb.exe"
 ---
 
 ## 4. Pending Manual Physical-Tablet Test Checklist
-1. **DAE 3D Import:** Open a real Archicad `.dae` file on the Galaxy Tab S10+ — confirm it loads in 3D without the `"specification 'Unknown' version '0.0'"` error, orbit/pan/zoom smoothly, and test Section Plane & 3D Measure.
-2. **S Pen & 120Hz Canvas:** Open a large `.ai` or `.pdf` plan, draw with S Pen (pen, highlighter, side-button eraser, palm rejection), zoom past 2.1× for high-res tile rendering, and check `PageNavigatorDialog`.
-3. **File Picker & MediaStore Export:** Open files via SAF picker, export PNG/JPG/PDF to `Pictures/DesignViewer`, and verify exported files appear in Gallery/Files.
-4. **Vellum Bridge (Optional):** Pair with `companion/vellum_bridge.py` over Wi-Fi using the 6-digit PIN and test Pull Live 3D / file sync.
+1. **DAE / 3D Interactive Feel:** Open `/sdcard/Download/VellumWave4Samples/sample_archicad_pavilion.dae` (and a real Archicad `.dae` export) on the Galaxy Tab S10+ — confirm smooth orbit/pan/zoom, Section Plane clipping, and 3D Measure. (Automated `ACTION_VIEW` open + zero crashes verified on Android 17; visual inspection pending.)
+2. **S Pen & 120Hz Canvas:** Open a large `.ai` or `.pdf` plan, draw with S Pen (pen, highlighter, side-button eraser, palm-first-then-stylus landing order), zoom past 2.1× for high-res tile rendering, and check `PageNavigatorDialog`.
+3. **File Picker & MediaStore Export:** Open files via SAF picker, export PNG/JPG/PDF to `Pictures/DesignViewer`, and confirm exported files appear in Samsung Gallery/Files.
+4. **Vellum Bridge + Archicad 30 (External):** Pair with `companion/vellum_bridge.py` over Wi-Fi using the 6-digit PIN and test live 3D pull with Archicad 30 + Tapir installed. (Bridge HTTP auth, PIN rejection `401`, download, and traversal blocking `400` already verified locally.)

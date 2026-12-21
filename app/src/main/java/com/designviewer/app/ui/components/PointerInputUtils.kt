@@ -26,9 +26,11 @@ object PointerInputUtils {
         if (action == MotionEvent.ACTION_CANCEL || (event.flags and MotionEvent.FLAG_CANCELED) != 0) {
             return true
         }
-        val tool = if (event.pointerCount > 0) event.getToolType(0) else MotionEvent.TOOL_TYPE_UNKNOWN
-        if (tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER) {
-            return false
+        for (i in 0 until event.pointerCount) {
+            val ptTool = event.getToolType(i)
+            if (ptTool == MotionEvent.TOOL_TYPE_STYLUS || ptTool == MotionEvent.TOOL_TYPE_ERASER) {
+                return false
+            }
         }
         for (i in 0 until event.pointerCount) {
             val ptTool = event.getToolType(i)
