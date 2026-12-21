@@ -354,6 +354,17 @@ private final class SvgAllowlistParser: NSObject, XMLParserDelegate {
         output.append(SvgSecurity.escapeXml(string))
     }
 
+    func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
+        guard skippedDepth == 0 else { return }
+        guard elementStack.last == "style" else { return }
+        guard let text = String(data: CDATABlock, encoding: .utf8) else {
+            fatalError = .malformedXml("Invalid UTF-8 in CDATA")
+            parser.abortParsing()
+            return
+        }
+        styleBuffer.append(text)
+    }
+
     func parser(
         _ parser: XMLParser,
         foundElementDeclarationWithName elementName: String,
