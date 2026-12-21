@@ -193,6 +193,11 @@ object ProjectAiCloudClient {
         body: String,
         headers: Map<String, String>
     ): String {
+        val scheme = url.protocol.lowercase()
+        require(url.userInfo == null) { "Endpoint URL must not contain embedded credentials" }
+        require(scheme == "https" || (scheme == "http" && VellumBridgeClient.isAllowedLocalHost(url.host, allowLoopback = true))) {
+            "Cleartext HTTP is only allowed for local LAN endpoints"
+        }
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             instanceFollowRedirects = false
