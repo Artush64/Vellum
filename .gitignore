@@ -31,3 +31,20 @@ release_dist/
 .claude/
 designviewer-ui.zip
 **/__pycache__/
+
+# Environment variables and local secrets
+.env
+.env.*
+!.env.example
+
+# Additional signing and certificate files
+*.p12
+*.pfx
+*.pem
+*.key
+
+# Python
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/

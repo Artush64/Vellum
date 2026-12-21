@@ -1,0 +1,6 @@
+[allowlist]
+description = "Known false positive: Android Keystore instrumentation test fixture"
+commits = ["eca27d76f30404c1991643383f53357760b8bf83"]
+paths = [
+    '''app/src/androidTest/java/com/designviewer/app/AndroidRuntimeValidationTest\.kt'''
+]

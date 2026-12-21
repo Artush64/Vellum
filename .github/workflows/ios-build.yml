@@ -1,0 +1,47 @@
+name: Build Vellum iPadOS
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "iosApp/**"
+      - ".github/workflows/ios-build.yml"
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 16
+        run: sudo xcode-select -s /Applications/Xcode_16.app || true
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: iosApp
+        run: xcodegen generate
+
+      - name: Build unsigned Vellum-iPadOS.ipa for Sideloadly / AltStore testing
+        working-directory: iosApp
+        run: |
+          xcodebuild clean build \
+            -project Vellum.xcodeproj \
+            -scheme Vellum \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            BUILD_DIR="$PWD/build"
+          mkdir -p Payload
+          cp -R "$PWD/build/Release-iphoneos/Vellum.app" Payload/
+          zip -r -y "$PWD/Vellum-iPadOS.ipa" Payload/
+
+      - name: Upload Vellum-iPadOS.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vellum-iPadOS-IPA
+          path: iosApp/Vellum-iPadOS.ipa

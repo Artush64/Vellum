@@ -1,0 +1,44 @@
+name: Vellum
+options:
+  bundleIdPrefix: com.vellumstudio
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SUPPORTS_MACCATALYST: NO
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    DEVELOPMENT_TEAM: ""
+targets:
+  Vellum:
+    type: application
+    platform: iOS
+    sources:
+      - path: Vellum
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vellumstudio.app
+        PRODUCT_NAME: Vellum
+        INFOPLIST_FILE: Vellum/Info.plist
+        CODE_SIGN_STYLE: Automatic
+    frameworks:
+      - sdk: SwiftUI.framework
+      - sdk: PDFKit.framework
+      - sdk: PencilKit.framework
+      - sdk: SceneKit.framework
+      - sdk: ModelIO.framework
+      - sdk: WebKit.framework
+      - sdk: UniformTypeIdentifiers.framework
+schemes:
+  Vellum:
+    build:
+      targets:
+        Vellum: all
+    run:
+      config: Debug
+    archive:
+      config: Release
