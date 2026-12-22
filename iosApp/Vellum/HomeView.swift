@@ -61,7 +61,7 @@ struct HomeView: View {
                             Button {
                                 showBridge = true
                             } label: {
-                                Label(s.desktopBridge, systemImage: "icloud.and.arrow.down")
+                                Label(s.bridgeName, systemImage: "icloud.and.arrow.down")
                             }
                             Button {
                                 showSettings = true
@@ -116,7 +116,7 @@ struct HomeView: View {
                                     Button {
                                         showBridge = true
                                     } label: {
-                                        Label(s.desktopBridge, systemImage: "wifi")
+                                        Label(s.connectToComputer, systemImage: "wifi")
                                     }
                                     .buttonStyle(.bordered)
                                 }
@@ -130,7 +130,7 @@ struct HomeView: View {
                                     spacing: 16
                                 ) {
                                     ForEach(filteredFiles) { file in
-                                        FileCard(file: file, palette: p) {
+                                        FileCard(file: file, palette: p, strings: s) {
                                             openedFile = file
                                         } onTogglePin: {
                                             store.togglePin(file)
@@ -150,7 +150,7 @@ struct HomeView: View {
                             Button {
                                 showBridge = true
                             } label: {
-                                Label(s.desktopBridge, systemImage: "icloud.and.arrow.down")
+                                Label(s.connectToComputer, systemImage: "icloud.and.arrow.down")
                             }
                             Button {
                                 showImporter = true
@@ -195,17 +195,19 @@ struct HomeView: View {
             BridgeSyncSheet { imported in
                 openedFile = imported
             }
+            .environment(\.locale, store.locale)
         }
         .sheet(isPresented: $showSettings) {
             SettingsSheet()
+                .environment(\.locale, store.locale)
         }
         .onOpenURL { incoming in
             if let imported = try? store.importExternalURL(incoming) {
                 openedFile = imported
             }
         }
-        .alert("Import Error", isPresented: .constant(importError != nil)) {
-            Button("OK") { importError = nil }
+        .alert(s.importErrorTitle, isPresented: .constant(importError != nil)) {
+            Button(s.ok) { importError = nil }
         } message: {
             Text(importError ?? "")
         }
@@ -239,6 +241,7 @@ private struct DocumentViewerHost: View {
 
     var body: some View {
         let url = store.urlFor(file)
+        let s = store.strings
         Group {
             switch file.format {
             case .pdf, .ai:
@@ -258,7 +261,7 @@ private struct DocumentViewerHost: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button(action: onClose) {
-                    Label("Back", systemImage: "chevron.left")
+                    Label(s.back, systemImage: "chevron.left")
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -293,6 +296,7 @@ private struct FilterChip: View {
 private struct FileCard: View {
     let file: LocalDesignFile
     let palette: DvPalette
+    let strings: VellumStrings
     let onOpen: () -> Void
     let onTogglePin: () -> Void
     let onDelete: () -> Void
@@ -323,7 +327,7 @@ private struct FileCard: View {
                     .foregroundColor(palette.text)
                     .lineLimit(1)
 
-                Text("\(max(1, file.sizeBytes / 1024)) KB · Offline")
+                Text(strings.fileSizeKbOffline(max(1, file.sizeBytes / 1024)))
                     .font(.caption)
                     .foregroundColor(palette.textSecondary)
             }
@@ -333,11 +337,11 @@ private struct FileCard: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button(file.isPinned ? "Unpin" : "Pin", systemImage: "pin", action: onTogglePin)
-            Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
+            Button(file.isPinned ? strings.unpin : strings.pin, systemImage: "pin", action: onTogglePin)
+            Button(strings.delete, systemImage: "trash", role: .destructive, action: onDelete)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(file.fileName), \(file.format.rawValue), available offline")
+        .accessibilityLabel(strings.fileCardA11y(fileName: file.fileName, format: file.format.rawValue))
     }
 }
 
@@ -349,7 +353,7 @@ private struct SettingsSheet: View {
         let s = store.strings
         NavigationStack {
             Form {
-                Picker("Theme", selection: $store.themeMode) {
+                Picker(s.theme, selection: $store.themeMode) {
                     Text(s.darkStudio).tag(StudioThemeMode.dark)
                     Text(s.lightStudio).tag(StudioThemeMode.light)
                 }

@@ -4,6 +4,24 @@ import Foundation
 /// Supports explicit runtime language switching (independent of the system locale) without
 /// force-unwraps or third-party dependencies.
 enum L10n {
+    private static let lock = NSLock()
+    private static var storedLanguage: VellumLanguage = detectSystemLanguage()
+
+    /// Thread-safe active language mirror synced by `OfflineLibraryStore` so non-View code
+    /// (`LocalizedError`, `BridgeClient`, `KeychainStore`) follows in-app language switching.
+    static var currentLanguage: VellumLanguage {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return storedLanguage
+        }
+        set {
+            lock.lock()
+            storedLanguage = newValue
+            lock.unlock()
+        }
+    }
+
     static func bundle(for language: VellumLanguage, in baseBundle: Bundle = .main) -> Bundle {
         guard let path = baseBundle.path(forResource: language.rawValue, ofType: "lproj"),
               let localized = Bundle(path: path) else {
@@ -14,7 +32,7 @@ enum L10n {
 
     static func string(
         _ key: String,
-        language: VellumLanguage,
+        language: VellumLanguage = currentLanguage,
         table: String = "Localizable",
         in baseBundle: Bundle = .main
     ) -> String {
@@ -24,7 +42,7 @@ enum L10n {
 
     static func format(
         _ key: String,
-        language: VellumLanguage,
+        language: VellumLanguage = currentLanguage,
         table: String = "Localizable",
         in baseBundle: Bundle = .main,
         _ args: CVarArg...

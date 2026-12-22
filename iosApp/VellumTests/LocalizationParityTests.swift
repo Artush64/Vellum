@@ -4,30 +4,136 @@ import XCTest
 final class LocalizationParityTests: XCTestCase {
     private let appBundle = Bundle(for: OfflineLibraryStore.self)
 
-    func testEnglishAndDutchFoundationLookups() {
-        XCTAssertEqual(L10n.string("action.open_file", language: .en, in: appBundle), "Open File")
-        XCTAssertEqual(L10n.string("action.open_file", language: .nl, in: appBundle), "Bestand openen")
+    private let allRequiredKeys: [String] = [
+        "a11y.camera_view",
+        "a11y.file_card_offline",
+        "a11y.markup_disable_hint",
+        "a11y.markup_enable_hint",
+        "a11y.next_page",
+        "a11y.ortho_projection",
+        "a11y.page_number",
+        "a11y.page_of_total",
+        "a11y.persp_projection",
+        "a11y.previous_page",
+        "a11y.shading_mode",
+        "action.open_file",
+        "app.name",
+        "bridge.configure_indd",
+        "bridge.connect",
+        "bridge.connect_to_computer",
+        "bridge.connected",
+        "bridge.error.cleartext_lan_only",
+        "bridge.error.http_status",
+        "bridge.error.invalid_3d_response",
+        "bridge.error.invalid_status",
+        "bridge.error.invalid_url",
+        "bridge.error.pin_save_fallback",
+        "bridge.error.url_credentials",
+        "bridge.import_live_3d",
+        "bridge.info.indd_configured",
+        "bridge.manual_ip_pin",
+        "bridge.name",
+        "bridge.offline_saved_hint",
+        "bridge.pin_placeholder",
+        "bridge.scan_wifi",
+        "bridge.scanning_wifi",
+        "bridge.sync_folder_count",
+        "common.clear",
+        "common.delete",
+        "common.done",
+        "common.ok",
+        "common.pin",
+        "common.settings",
+        "common.theme",
+        "common.unpin",
+        "file.size_kb_offline",
+        "home.all_files",
+        "home.empty_subtitle",
+        "home.empty_title",
+        "home.import_error_title",
+        "home.pinned",
+        "home.recent",
+        "home.search_hint",
+        "idml.no_story_frames",
+        "indd.all_pages_loaded",
+        "indd.no_embedded_preview",
+        "indd.partial_pages_loaded",
+        "indd.preview_banner",
+        "keychain.error.encoding",
+        "keychain.error.os_status",
+        "keychain.error.rollback_delete_failed",
+        "keychain.error.rollback_restore_failed",
+        "keychain.error.unexpected_data",
+        "keychain.error.verification_failed",
+        "nav.back",
+        "settings.dark_studio",
+        "settings.language",
+        "settings.light_studio",
+        "settings.pencil_only",
+        "svg.error.dtd_forbidden",
+        "svg.error.empty",
+        "svg.error.invalid_root",
+        "svg.error.malformed_xml",
+        "svg.error.read_failed",
+        "svg.error.unsafe_display",
+        "viewer.camera.front",
+        "viewer.camera.iso",
+        "viewer.camera.side",
+        "viewer.camera.top",
+        "viewer.clay",
+        "viewer.element_numbered",
+        "viewer.grid",
+        "viewer.hide_all",
+        "viewer.markup",
+        "viewer.ortho_short",
+        "viewer.parts",
+        "viewer.parts_count",
+        "viewer.persp_short",
+        "viewer.render_picker",
+        "viewer.shaded",
+        "viewer.show_all",
+        "viewer.undo",
+        "viewer.wireframe"
+    ]
 
-        XCTAssertEqual(L10n.string("bridge.connect_to_computer", language: .en, in: appBundle), "Connect to computer")
-        XCTAssertEqual(L10n.string("bridge.connect_to_computer", language: .nl, in: appBundle), "Verbind met computer")
+    func testAllRequiredKeysExistAndAreNonBlankInBothLanguages() {
+        for key in allRequiredKeys {
+            let en = L10n.string(key, language: .en, in: appBundle)
+            let nl = L10n.string(key, language: .nl, in: appBundle)
 
-        XCTAssertEqual(L10n.string("bridge.import_live_3d", language: .en, in: appBundle), "Import live 3D from Archicad")
-        XCTAssertEqual(L10n.string("bridge.import_live_3d", language: .nl, in: appBundle), "Live 3D importeren uit Archicad")
-
-        XCTAssertEqual(L10n.string("common.settings", language: .en, in: appBundle), "Settings")
-        XCTAssertEqual(L10n.string("common.settings", language: .nl, in: appBundle), "Instellingen")
+            XCTAssertFalse(en.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "Blank EN value for \(key)")
+            XCTAssertFalse(nl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "Blank NL value for \(key)")
+            XCTAssertNotEqual(en, key, "Missing EN translation for \(key)")
+            XCTAssertNotEqual(nl, key, "Missing NL translation for \(key)")
+        }
     }
 
-    func testPluralizedSyncFolderCount() {
-        let enOne = L10n.format("bridge.sync_folder_count", language: .en, in: appBundle, 1)
-        let enMany = L10n.format("bridge.sync_folder_count", language: .en, in: appBundle, 3)
-        XCTAssertEqual(enOne, "Sync Folder (1 file)")
-        XCTAssertEqual(enMany, "Sync Folder (3 files)")
+    func testCanonicalVellumTerminology() {
+        XCTAssertEqual(L10n.string("bridge.name", language: .en, in: appBundle), "Vellum Bridge")
+        XCTAssertEqual(L10n.string("bridge.name", language: .nl, in: appBundle), "Vellum Bridge")
+        XCTAssertEqual(L10n.string("bridge.connect_to_computer", language: .en, in: appBundle), "Connect to computer")
+        XCTAssertEqual(L10n.string("bridge.connect_to_computer", language: .nl, in: appBundle), "Verbind met computer")
+        XCTAssertEqual(L10n.string("bridge.import_live_3d", language: .en, in: appBundle), "Import live 3D from Archicad")
+        XCTAssertEqual(L10n.string("bridge.import_live_3d", language: .nl, in: appBundle), "Live 3D importeren uit Archicad")
+        XCTAssertEqual(L10n.string("common.settings", language: .en, in: appBundle), "Settings")
+        XCTAssertEqual(L10n.string("common.settings", language: .nl, in: appBundle), "Instellingen")
 
-        let nlOne = L10n.format("bridge.sync_folder_count", language: .nl, in: appBundle, 1)
-        let nlMany = L10n.format("bridge.sync_folder_count", language: .nl, in: appBundle, 3)
-        XCTAssertEqual(nlOne, "Sync-map (1 bestand)")
-        XCTAssertEqual(nlMany, "Sync-map (3 bestanden)")
+        XCTAssertFalse(L10n.string("home.empty_subtitle", language: .en, in: appBundle).lowercased().contains("pull"))
+        XCTAssertFalse(L10n.string("bridge.offline_saved_hint", language: .en, in: appBundle).lowercased().contains("pulled"))
+    }
+
+    func testPluralizedAndFormattedStrings() {
+        XCTAssertEqual(L10n.format("bridge.sync_folder_count", language: .en, in: appBundle, 1), "Sync Folder (1 file)")
+        XCTAssertEqual(L10n.format("bridge.sync_folder_count", language: .en, in: appBundle, 3), "Sync Folder (3 files)")
+        XCTAssertEqual(L10n.format("bridge.sync_folder_count", language: .nl, in: appBundle, 1), "Sync-map (1 bestand)")
+        XCTAssertEqual(L10n.format("bridge.sync_folder_count", language: .nl, in: appBundle, 3), "Sync-map (3 bestanden)")
+
+        XCTAssertEqual(L10n.format("a11y.page_of_total", language: .en, in: appBundle, 2, 10), "Page 2 of 10")
+        XCTAssertEqual(L10n.format("a11y.page_of_total", language: .nl, in: appBundle, 2, 10), "Pagina 2 van 10")
+        XCTAssertEqual(L10n.format("indd.partial_pages_loaded", language: .en, in: appBundle, 2, 8).contains("2"), true)
+        XCTAssertEqual(L10n.format("indd.partial_pages_loaded", language: .nl, in: appBundle, 2, 8).contains("8"), true)
+        XCTAssertEqual(L10n.format("file.size_kb_offline", language: .en, in: appBundle, 42), "42 KB · Offline")
+        XCTAssertEqual(L10n.format("viewer.element_numbered", language: .nl, in: appBundle, 4), "Onderdeel 4")
     }
 
     func testInfoPlistPermissionDescriptionIsLocalized() {
@@ -48,4 +154,49 @@ final class LocalizationParityTests: XCTestCase {
         XCTAssertEqual(L10n.detectSystemLanguage(preferredLanguages: ["fr-BE"]), .en)
         XCTAssertEqual(L10n.detectSystemLanguage(preferredLanguages: []), .en)
     }
+
+    @MainActor
+    func testLanguagePreferencePersistenceAndImmediateLocaleUpdate() {
+        let suiteName = "com.vellumstudio.app.l10n.tests.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            XCTFail("Failed to create test UserDefaults suite")
+            return
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = OfflineLibraryStore(keychain: InMemoryTestKeychain(), userDefaults: defaults)
+        store.language = .nl
+        XCTAssertEqual(store.locale.identifier, "nl")
+        XCTAssertEqual(L10n.currentLanguage, .nl)
+        store.savePrefs()
+
+        let reloaded = OfflineLibraryStore(keychain: InMemoryTestKeychain(), userDefaults: defaults)
+        XCTAssertEqual(reloaded.language, .nl)
+        XCTAssertEqual(reloaded.locale.identifier, "nl")
+
+        // Verify exact legacy preference key contract is preserved
+        let rawPrefs = defaults.dictionary(forKey: "vellum_ios_prefs_v1") as? [String: String]
+        XCTAssertEqual(rawPrefs?["lang"], "nl")
+    }
+
+    func testLocalizedErrorsFollowActiveLanguage() {
+        let previous = L10n.currentLanguage
+        defer { L10n.currentLanguage = previous }
+
+        L10n.currentLanguage = .en
+        XCTAssertTrue((SvgSecurityError.emptyInput.errorDescription ?? "").contains("empty"))
+        XCTAssertTrue((KeychainError.verificationFailed.errorDescription ?? "").contains("Keychain"))
+
+        L10n.currentLanguage = .nl
+        XCTAssertTrue((SvgSecurityError.emptyInput.errorDescription ?? "").contains("leeg"))
+        XCTAssertTrue((KeychainError.verificationFailed.errorDescription ?? "").contains("Sleutelhanger"))
+    }
+}
+
+private final class InMemoryTestKeychain: SecretKeychainStoring {
+    private var values: [String: String] = [:]
+    func read(account: String) throws -> String? { values[account] }
+    func save(_ value: String, account: String) throws { values[account] = value }
+    func delete(account: String) throws { values.removeValue(forKey: account) }
+    func saveAndVerify(_ value: String, account: String) throws { values[account] = value }
 }

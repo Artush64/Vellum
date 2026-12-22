@@ -44,7 +44,7 @@ struct PdfAiViewer: View {
                         .tint(markupMode ? p.accent : p.card)
                         .foregroundColor(markupMode ? .black : p.text)
                         .accessibilityLabel(s.markup)
-                        .accessibilityHint(markupMode ? "Disable Apple Pencil markup" : "Enable Apple Pencil markup")
+                        .accessibilityHint(markupMode ? s.markupDisableHint : s.markupEnableHint)
 
                         if markupMode {
                             Button {
@@ -54,7 +54,7 @@ struct PdfAiViewer: View {
                                 Image(systemName: "arrow.uturn.backward")
                             }
                             .buttonStyle(.bordered)
-                            .accessibilityLabel("Undo")
+                            .accessibilityLabel(s.undo)
 
                             Button {
                                 canvasView.drawing = PKDrawing()
@@ -74,12 +74,12 @@ struct PdfAiViewer: View {
                             Image(systemName: "chevron.left")
                         }
                         .disabled(currentPageIndex <= 0)
-                        .accessibilityLabel("Previous page")
+                        .accessibilityLabel(s.previousPage)
 
                         Text("\(currentPageIndex + 1) / \(max(1, doc.pageCount))")
                             .font(.footnote.monospacedDigit())
                             .foregroundColor(p.text)
-                            .accessibilityLabel("Page \(currentPageIndex + 1) of \(max(1, doc.pageCount))")
+                            .accessibilityLabel(s.pageOfTotal(currentPageIndex + 1, max(1, doc.pageCount)))
 
                         Button {
                             currentPageIndex = min(max(0, doc.pageCount - 1), currentPageIndex + 1)
@@ -87,7 +87,7 @@ struct PdfAiViewer: View {
                             Image(systemName: "chevron.right")
                         }
                         .disabled(currentPageIndex >= doc.pageCount - 1)
-                        .accessibilityLabel("Next page")
+                        .accessibilityLabel(s.nextPage)
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
