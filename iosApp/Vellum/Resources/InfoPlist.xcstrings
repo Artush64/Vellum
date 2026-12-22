@@ -1,0 +1,22 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vellum connects to Vellum Bridge on your local Wi-Fi to import live Archicad 3D models and sync design files."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vellum maakt via je lokale wifi-netwerk verbinding met Vellum Bridge om live Archicad 3D-modellen te importeren en ontwerpbestanden te synchroniseren."
+          }
+        }
+      }
+    }
+  }
+}
