@@ -116,6 +116,12 @@
         "nl": { "stringUnit": { "state": "translated", "value": "HTTP %lld" } }
       }
     },
+    "bridge.error.http_status_detail": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Vellum Bridge error (HTTP %1$lld): %2$@" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Vellum Bridge-fout (HTTP %1$lld): %2$@" } }
+      }
+    },
     "bridge.error.invalid_3d_response": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Invalid 3D stream response" } },
@@ -424,10 +430,22 @@
         "nl": { "stringUnit": { "state": "translated", "value": "Het hoofdelement van het bestand is geen <svg>." } }
       }
     },
+    "svg.error.invalid_utf8_cdata": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Invalid UTF-8 in CDATA" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Ongeldige UTF-8 in CDATA" } }
+      }
+    },
     "svg.error.malformed_xml": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Malformed SVG XML (%@)." } },
         "nl": { "stringUnit": { "state": "translated", "value": "Ongeldige SVG-XML (%@)." } }
+      }
+    },
+    "svg.error.parse_failed": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "parse failed" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "parsen mislukt" } }
       }
     },
     "svg.error.read_failed": {

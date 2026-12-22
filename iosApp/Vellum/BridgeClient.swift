@@ -289,9 +289,16 @@ enum BridgeClient {
     }
 
     static func configureIndesignPreviews(baseUrl: String, pin: String) async throws -> String {
-        let data = try await request(baseUrl: baseUrl, path: "/api/indesign/optimize", method: "POST", pin: pin, body: Data("{}".utf8))
-        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        return (obj?["message"] as? String) ?? L10n.string("bridge.info.indd_configured")
+        _ = try await request(baseUrl: baseUrl, path: "/api/indesign/optimize", method: "POST", pin: pin, body: Data("{}".utf8))
+        return L10n.string("bridge.info.indd_configured")
+    }
+
+    static func formatHttpError(statusCode: Int, serverMessage: String?) -> String {
+        let trimmed = serverMessage?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !trimmed.isEmpty {
+            return L10n.format("bridge.error.http_status_detail", statusCode, trimmed)
+        }
+        return L10n.format("bridge.error.http_status", statusCode)
     }
 
     static func downloadFile(baseUrl: String, pin: String, fileName: String) async throws -> Data {
@@ -324,7 +331,8 @@ enum BridgeClient {
         let (data, resp) = try await nonRedirectingSession.data(for: req)
         if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             let errObj = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
-            let msg = (errObj?["error"] as? String) ?? (errObj?["message"] as? String) ?? L10n.format("bridge.error.http_status", http.statusCode)
+            let serverMsg = (errObj?["error"] as? String) ?? (errObj?["message"] as? String)
+            let msg = formatHttpError(statusCode: http.statusCode, serverMessage: serverMsg)
             throw NSError(domain: "VellumBridge", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
         }
         return data

@@ -157,7 +157,7 @@ enum SvgSecurity {
             throw err
         }
         if !ok {
-            let reason = parser.parserError?.localizedDescription ?? "parse failed"
+            let reason = parser.parserError?.localizedDescription ?? L10n.string("svg.error.parse_failed")
             throw SvgSecurityError.malformedXml(reason)
         }
         guard sanitizer.sawSvgRoot else {
@@ -356,7 +356,7 @@ private final class SvgAllowlistParser: NSObject, XMLParserDelegate {
         guard skippedDepth == 0 else { return }
         guard elementStack.last == "style" else { return }
         guard let text = String(data: CDATABlock, encoding: .utf8) else {
-            fatalError = .malformedXml("Invalid UTF-8 in CDATA")
+            fatalError = .malformedXml(L10n.string("svg.error.invalid_utf8_cdata"))
             parser.abortParsing()
             return
         }

@@ -24,6 +24,7 @@ final class LocalizationParityTests: XCTestCase {
         "bridge.connected",
         "bridge.error.cleartext_lan_only",
         "bridge.error.http_status",
+        "bridge.error.http_status_detail",
         "bridge.error.invalid_3d_response",
         "bridge.error.invalid_status",
         "bridge.error.invalid_url",
@@ -73,7 +74,9 @@ final class LocalizationParityTests: XCTestCase {
         "svg.error.dtd_forbidden",
         "svg.error.empty",
         "svg.error.invalid_root",
+        "svg.error.invalid_utf8_cdata",
         "svg.error.malformed_xml",
+        "svg.error.parse_failed",
         "svg.error.read_failed",
         "svg.error.unsafe_display",
         "viewer.camera.front",
@@ -134,6 +137,14 @@ final class LocalizationParityTests: XCTestCase {
         XCTAssertEqual(L10n.format("indd.partial_pages_loaded", language: .nl, in: appBundle, 2, 8).contains("8"), true)
         XCTAssertEqual(L10n.format("file.size_kb_offline", language: .en, in: appBundle, 42), "42 KB · Offline")
         XCTAssertEqual(L10n.format("viewer.element_numbered", language: .nl, in: appBundle, 4), "Onderdeel 4")
+        XCTAssertEqual(L10n.format("bridge.error.http_status_detail", language: .en, in: appBundle, 401, "Invalid PIN"), "Vellum Bridge error (HTTP 401): Invalid PIN")
+        XCTAssertEqual(L10n.format("bridge.error.http_status_detail", language: .nl, in: appBundle, 401, "Invalid PIN"), "Vellum Bridge-fout (HTTP 401): Invalid PIN")
+        XCTAssertEqual(L10n.format("a11y.file_card_offline", language: .en, in: appBundle, "Plan.pdf", "PDF"), "Plan.pdf, PDF, available offline")
+        XCTAssertEqual(L10n.format("a11y.file_card_offline", language: .nl, in: appBundle, "Plan.pdf", "PDF"), "Plan.pdf, PDF, offline beschikbaar")
+        XCTAssertEqual(L10n.format("viewer.parts_count", language: .en, in: appBundle, 5), "Parts (5)")
+        XCTAssertEqual(L10n.format("viewer.parts_count", language: .nl, in: appBundle, 5), "Onderdelen (5)")
+        XCTAssertEqual(L10n.format("indd.preview_banner", language: .en, in: appBundle, "InDesign"), "InDesign preview (InDesign). Export as PDF for vector zoom.")
+        XCTAssertEqual(L10n.format("indd.preview_banner", language: .nl, in: appBundle, "InDesign"), "InDesign-voorvertoning (InDesign). Exporteer als PDF voor vectorzoom.")
     }
 
     func testInfoPlistPermissionDescriptionIsLocalized() {
@@ -186,10 +197,18 @@ final class LocalizationParityTests: XCTestCase {
         L10n.currentLanguage = .en
         XCTAssertTrue((SvgSecurityError.emptyInput.errorDescription ?? "").contains("empty"))
         XCTAssertTrue((KeychainError.verificationFailed.errorDescription ?? "").contains("Keychain"))
+        XCTAssertEqual(BridgeClient.formatHttpError(statusCode: 500, serverMessage: "  Archicad offline  "), "Vellum Bridge error (HTTP 500): Archicad offline")
+        XCTAssertEqual(BridgeClient.formatHttpError(statusCode: 502, serverMessage: "   "), "HTTP 502")
+        XCTAssertEqual(BridgeClient.formatHttpError(statusCode: 503, serverMessage: nil), "HTTP 503")
+        XCTAssertEqual(SvgSecurityError.malformedXml(L10n.string("svg.error.parse_failed", in: appBundle)).errorDescription, "Malformed SVG XML (parse failed).")
 
         L10n.currentLanguage = .nl
         XCTAssertTrue((SvgSecurityError.emptyInput.errorDescription ?? "").contains("leeg"))
         XCTAssertTrue((KeychainError.verificationFailed.errorDescription ?? "").contains("Sleutelhanger"))
+        XCTAssertEqual(BridgeClient.formatHttpError(statusCode: 500, serverMessage: "  Archicad offline  "), "Vellum Bridge-fout (HTTP 500): Archicad offline")
+        XCTAssertEqual(BridgeClient.formatHttpError(statusCode: 502, serverMessage: "   "), "HTTP 502")
+        XCTAssertEqual(BridgeClient.formatHttpError(statusCode: 503, serverMessage: nil), "HTTP 503")
+        XCTAssertEqual(SvgSecurityError.malformedXml(L10n.string("svg.error.parse_failed", in: appBundle)).errorDescription, "Ongeldige SVG-XML (parsen mislukt).")
     }
 }
 
