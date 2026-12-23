@@ -275,7 +275,7 @@ object PngExporter {
         return baseFileName
             .substringBeforeLast('.')
             .replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
-            .ifBlank { "design_export" }
+            .ifBlank { "vellum_export" }
     }
 
     private fun exportViaMediaStore(

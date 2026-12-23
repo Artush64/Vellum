@@ -21,6 +21,7 @@ import com.designviewer.app.android.DocumentIdentity
 import com.designviewer.app.android.DocumentLoader
 import com.designviewer.app.android.ExportFormat
 import com.designviewer.app.android.ExportScale
+import com.designviewer.app.android.JpegImageDecoder
 import com.designviewer.app.android.LayerPreset
 import com.designviewer.app.android.PngExporter
 import com.designviewer.app.android.ProjectDataStore
@@ -82,8 +83,11 @@ import com.designviewer.app.model.ToolMath
 import com.designviewer.app.parser.AiPdfLayerPatcher
 import com.designviewer.app.ui.i18n.stringsFor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -189,7 +193,7 @@ data class ViewerUiState(
             is LoadedDesignDocument.Psd -> psdRenderedBitmap
             is LoadedDesignDocument.Ai -> aiCurrentBitmap
             is LoadedDesignDocument.Indd -> inddPreviewBitmap
-            is LoadedDesignDocument.Svg, is LoadedDesignDocument.Tiff -> simpleImageBitmap
+            is LoadedDesignDocument.Svg, is LoadedDesignDocument.Tiff, is LoadedDesignDocument.Jpeg -> simpleImageBitmap
             is LoadedDesignDocument.Model3D -> model3dPreviewBitmap
             is LoadedDesignDocument.Idml, null -> null
         }
@@ -209,9 +213,15 @@ data class ViewerUiState(
         }
 
     val canvasAspectRatio: Float
-        get() = activeVisualBitmap?.let {
-            if (it.height > 0) it.width.toFloat() / it.height.toFloat() else 1f
-        } ?: 1f
+        get() = when (val d = document) {
+            is LoadedDesignDocument.Jpeg -> {
+                val upH = d.document.uprightHeight
+                if (upH > 0) d.document.uprightWidth.toFloat() / upH.toFloat() else 1f
+            }
+            else -> activeVisualBitmap?.let {
+                if (it.height > 0) it.width.toFloat() / it.height.toFloat() else 1f
+            } ?: 1f
+        }
 }
 
 class DesignViewerViewModel : ViewModel() {
@@ -254,6 +264,13 @@ class DesignViewerViewModel : ViewModel() {
     private var versionHistoryStore: VersionHistoryStore? = null
 
     private var activeAiRenderer: AiPdfRenderer? = null
+    private var activeJpegSession: JpegImageDecoder.JpegSession? = null
+    /**
+     * Cleanup scope for JPEG session resources. Uses SupervisorJob so it intentionally survives
+     * [viewModelScope] cancellation (e.g., in [onCleared]) to guarantee temp-file deletion and
+     * native decoder release. Must never be used for UI state updates.
+     */
+    private val jpegCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var openDocumentJob: Job? = null
     private var aiRenderJob: Job? = null
     private var tileRenderJob: Job? = null
@@ -493,6 +510,7 @@ class DesignViewerViewModel : ViewModel() {
         scaleDetectJob?.cancel()
         scaleDetectJob = null
         closeAiRenderer()
+        closeJpegSession()
         preSoloLayersSnapshot = null
         preSoloModel3dParts = null
         clearLayerHistory()
@@ -513,11 +531,16 @@ class DesignViewerViewModel : ViewModel() {
         revisionBJob?.cancel()
         diffJob?.cancel()
         scaleDetectJob?.cancel()
+        scaleDetectJob = null
         openDocumentJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, statusMessage = null) }
+            var unownedJpegTempFile: File? = null
             try {
                 val loaded = withContext(Dispatchers.IO) {
                     DocumentLoader.loadFromUri(appContext, uri)
+                }
+                if (loaded is LoadedDesignDocument.Jpeg) {
+                    unownedJpegTempFile = File(loaded.document.filePath)
                 }
                 val docId = withContext(Dispatchers.IO) {
                     DocumentIdentity.computeFingerprint(appContext, uri)
@@ -531,6 +554,7 @@ class DesignViewerViewModel : ViewModel() {
                 }
 
                 closeAiRenderer()
+                closeJpegSession()
                 preSoloLayersSnapshot = null
                 preSoloModel3dParts = null
                 clearLayerHistory()
@@ -773,6 +797,61 @@ class DesignViewerViewModel : ViewModel() {
                         saveThumbnailAsync(uri.toString(), bmp)
                     }
 
+                    is LoadedDesignDocument.Jpeg -> {
+                        val jpg = loaded.document
+                        val bmp = withContext(Dispatchers.IO) {
+                            try {
+                                JpegImageDecoder.decodeBaseBitmap(
+                                    filePath = jpg.filePath,
+                                    rawWidth = jpg.rawWidth,
+                                    rawHeight = jpg.rawHeight,
+                                    exifOrientation = jpg.exifOrientation,
+                                    maxDimPx = JpegImageDecoder.MAX_BASE_DIM_PX
+                                )
+                            } catch (_: OutOfMemoryError) {
+                                evictMemoryCaches()
+                                try {
+                                    JpegImageDecoder.decodeBaseBitmap(
+                                        filePath = jpg.filePath,
+                                        rawWidth = jpg.rawWidth,
+                                        rawHeight = jpg.rawHeight,
+                                        exifOrientation = jpg.exifOrientation,
+                                        maxDimPx = JpegImageDecoder.FALLBACK_OOM_BASE_DIM_PX
+                                    )
+                                } catch (_: OutOfMemoryError) {
+                                    throw IllegalStateException("Not enough memory to open JPEG image '${loaded.fileName}'")
+                                }
+                            }
+                        } ?: throw IllegalStateException("Unable to decode JPEG image '${loaded.fileName}'")
+                        val session = JpegImageDecoder.JpegSession(
+                            tempFile = File(jpg.filePath),
+                            rawWidth = jpg.rawWidth,
+                            rawHeight = jpg.rawHeight,
+                            exifOrientation = jpg.exifOrientation,
+                            deleteFileOnClose = true
+                        )
+                        activeJpegSession = session
+                        unownedJpegTempFile = null
+                        _uiState.value = ViewerUiState(
+                            document = loaded,
+                            currentPageIndex = 0,
+                            totalPages = 1,
+                            isSidePanelOpen = defaultSidePanelOpen,
+                            zoomScale = 1f,
+                            zoomResetCounter = nextReset,
+                            settings = curSettings,
+                            recentFiles = updatedRecents,
+                            layerPresets = presets,
+                            calibration = savedCalibration,
+                            annotations = savedAnnotations,
+                            diskCacheSizeBytes = _uiState.value.diskCacheSizeBytes,
+                            thumbnailRevision = _uiState.value.thumbnailRevision,
+                            simpleImageBitmap = bmp,
+                            highResRegion = null
+                        )
+                        saveThumbnailAsync(uri.toString(), bmp)
+                    }
+
                     is LoadedDesignDocument.Model3D -> {
                         val m3d = loaded.document
                         val initialParts = m3d.parts.map { it.id }.toSet()
@@ -811,11 +890,23 @@ class DesignViewerViewModel : ViewModel() {
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
+                val strings = stringsFor(_uiState.value.settings.language)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = t.message ?: "Failed to open design file"
+                        errorMessage = t.message ?: strings.failedToOpenDesignFile
                     )
+                }
+            } finally {
+                val orphan = unownedJpegTempFile
+                if (orphan != null) {
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        runCatching {
+                            if (orphan.exists() && !orphan.delete()) {
+                                android.util.Log.w("VellumJpeg", "Failed to delete orphan JPEG temp file: ${orphan.name}")
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -940,10 +1031,11 @@ class DesignViewerViewModel : ViewModel() {
                     } catch (ce: CancellationException) {
                         throw ce
                     } catch (t: Throwable) {
+                        val strings = stringsFor(_uiState.value.settings.language)
                         _uiState.update {
                             it.copy(
                                 isAiRendering = false,
-                                statusMessage = t.message ?: "Failed to render page."
+                                statusMessage = t.message ?: strings.failedToRenderPage
                             )
                         }
                     }
@@ -998,6 +1090,83 @@ class DesignViewerViewModel : ViewModel() {
 
     fun onViewportSettled(bounds: com.designviewer.app.ui.components.ViewportBounds) {
         val state = _uiState.value
+        val jpegDoc = state.document as? LoadedDesignDocument.Jpeg
+        if (jpegDoc != null) {
+            val session = activeJpegSession ?: return
+            if (bounds.scale < 2.1f) {
+                if (state.highResRegion != null) {
+                    tileRenderJob?.cancel()
+                    tileRenderJob = null
+                    _uiState.update { it.copy(highResRegion = null) }
+                }
+                return
+            }
+            if (session.isClosed || session.regionDecodeDisabled) return
+            val spanW = bounds.normRight - bounds.normLeft
+            val spanH = bounds.normBottom - bounds.normTop
+            if (spanW <= 0.02f || spanH <= 0.02f || spanW >= 0.96f) return
+
+            val l = (bounds.normLeft - 0.05f).coerceIn(0f, 0.94f)
+            val t = (bounds.normTop - 0.05f).coerceIn(0f, 0.94f)
+            val r = (bounds.normRight + 0.05f).coerceIn(l + 0.05f, 1f)
+            val b = (bounds.normBottom + 0.05f).coerceIn(t + 0.05f, 1f)
+
+            tileRenderJob?.cancel()
+            tileRenderJob = viewModelScope.launch {
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        session.decodeRegionTile(
+                            normLeft = l,
+                            normTop = t,
+                            normRight = r,
+                            normBottom = b,
+                            maxDimPx = JpegImageDecoder.MAX_TILE_DIM_PX,
+                            isStillActive = {
+                                isActive && !session.isClosed && _uiState.value.document === jpegDoc
+                            }
+                        )
+                    }
+                    when (result) {
+                        is JpegImageDecoder.TileDecodeResult.Success -> {
+                            val tile = result.tile
+                            if (isActive && _uiState.value.document === jpegDoc && _uiState.value.zoomScale >= 2.1f) {
+                                _uiState.update {
+                                    it.copy(
+                                        highResRegion = com.designviewer.app.ui.components.HighResRegion(
+                                            imageBitmap = tile.bitmap.asImageBitmap(),
+                                            normLeft = tile.normLeft,
+                                            normTop = tile.normTop,
+                                            normRight = tile.normRight,
+                                            normBottom = tile.normBottom
+                                        )
+                                    )
+                                }
+                            } else if (!tile.bitmap.isRecycled) {
+                                tile.bitmap.recycle()
+                            }
+                        }
+                        JpegImageDecoder.TileDecodeResult.OutOfMemory -> {
+                            evictMemoryCaches()
+                            val strings = stringsFor(state.settings.language)
+                            _uiState.update {
+                                it.copy(
+                                    highResRegion = null,
+                                    statusMessage = strings.lowMemoryJpegZoomDisabled
+                                )
+                            }
+                        }
+                        JpegImageDecoder.TileDecodeResult.RegionUnsupported -> {
+                            _uiState.update { it.copy(highResRegion = null) }
+                        }
+                        JpegImageDecoder.TileDecodeResult.Cancelled -> Unit
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                }
+            }
+            return
+        }
+
         val doc = state.document as? LoadedDesignDocument.Ai ?: return
         val renderer = activeAiRenderer ?: return
         if (bounds.scale < 2.1f) {
@@ -1216,7 +1385,8 @@ class DesignViewerViewModel : ViewModel() {
 
     fun snapshotCompareBefore() {
         val bmp = _uiState.value.activeVisualBitmap ?: return
-        _uiState.update { it.copy(compareBeforeBitmap = bmp, statusMessage = "Before (A) snapshot updated") }
+        val strings = stringsFor(_uiState.value.settings.language)
+        _uiState.update { it.copy(compareBeforeBitmap = bmp, statusMessage = strings.beforeSnapshotUpdated) }
     }
 
     private fun pushAnnotationUndo(current: List<AnnotationStroke>) {
@@ -1584,7 +1754,8 @@ class DesignViewerViewModel : ViewModel() {
         val strings = stringsFor(state.settings.language)
 
         _uiState.update { it.copy(isDetectingScale = true, detectedScaleBar = null) }
-        viewModelScope.launch {
+        scaleDetectJob?.cancel()
+        scaleDetectJob = viewModelScope.launch {
             try {
                 // 1. Check PDF/AI text, metadata & layer names for scale ratio and scale-bar numbers
                 val hints = if (doc is LoadedDesignDocument.Ai) {
@@ -1600,12 +1771,15 @@ class DesignViewerViewModel : ViewModel() {
                     null
                 }
 
-                // 2. Run visual scale bar detector on downscaled rendered bitmap (max 1200px wide)
+                // 2. Run visual scale bar detector on downscaled rendered bitmap (max 1600px on longest side)
                 val visualBar = if (bitmap != null && !bitmap.isRecycled && bitmap.width > 0 && bitmap.height > 0) {
                     withContext(Dispatchers.Default) {
-                        val targetW = minOf(bitmap.width, 1200)
-                        val targetH = ((bitmap.height.toLong() * targetW) / bitmap.width).toInt().coerceAtLeast(1)
-                        val sampleBmp = if (targetW < bitmap.width) {
+                        val maxDim = 1600
+                        val maxSide = maxOf(bitmap.width, bitmap.height)
+                        val scaleFactor = if (maxSide > maxDim) maxDim.toFloat() / maxSide.toFloat() else 1f
+                        val targetW = (bitmap.width * scaleFactor).roundToInt().coerceAtLeast(1)
+                        val targetH = (bitmap.height * scaleFactor).roundToInt().coerceAtLeast(1)
+                        val sampleBmp = if (targetW < bitmap.width || targetH < bitmap.height) {
                             Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
                         } else {
                             bitmap
@@ -1707,6 +1881,10 @@ class DesignViewerViewModel : ViewModel() {
                         isDetectingScale = false,
                         statusMessage = strings.scaleBarNotFoundToast
                     )
+                }
+            } finally {
+                if (_uiState.value.document === doc && _uiState.value.isDetectingScale) {
+                    _uiState.update { it.copy(isDetectingScale = false) }
                 }
             }
         }
@@ -2150,10 +2328,11 @@ class DesignViewerViewModel : ViewModel() {
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
+                val strings = stringsFor(_uiState.value.settings.language)
                 _uiState.update {
                     it.copy(
                         isAiRendering = false,
-                        statusMessage = t.message ?: "Failed to update layer visibility."
+                        statusMessage = t.message ?: strings.failedToUpdateLayerVisibility
                     )
                 }
             }
@@ -2392,7 +2571,8 @@ class DesignViewerViewModel : ViewModel() {
                 includeAnnotations = includeAnnotations
             )
             if (result == null) {
-                _uiState.update { it.copy(statusMessage = "Nothing rendered to export yet.") }
+                val strings = stringsFor(state.settings.language)
+                _uiState.update { it.copy(statusMessage = strings.nothingRenderedToExport) }
                 return@launch
             }
             _uiState.update {
@@ -2427,7 +2607,8 @@ class DesignViewerViewModel : ViewModel() {
                 includeAnnotations = includeAnnotations
             )
             if (result == null) {
-                _uiState.update { it.copy(statusMessage = "Nothing rendered to export yet.") }
+                val strings = stringsFor(state.settings.language)
+                _uiState.update { it.copy(statusMessage = strings.nothingRenderedToExport) }
                 return@launch
             }
             _uiState.update {
@@ -2465,7 +2646,8 @@ class DesignViewerViewModel : ViewModel() {
                 includeAnnotations = includeAnnotations
             )
             if (uri == null) {
-                _uiState.update { it.copy(statusMessage = "Nothing rendered to share yet.") }
+                val strings = stringsFor(state.settings.language)
+                _uiState.update { it.copy(statusMessage = strings.nothingRenderedToShare) }
                 return@launch
             }
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -2512,21 +2694,43 @@ class DesignViewerViewModel : ViewModel() {
         }
     }
 
+    private fun evictMemoryCaches() {
+        aiBitmapCache.evictAll()
+        navigatorThumbCache.evictAll()
+        thumbnailStore?.evictMemoryCache()
+    }
+
+    private fun closeJpegSession() {
+        tileRenderJob?.cancel()
+        tileRenderJob = null
+        val oldSession = activeJpegSession
+        activeJpegSession = null
+        if (oldSession != null) {
+            oldSession.markClosing()
+            jpegCleanupScope.launch {
+                oldSession.releaseResourcesAndDelete()
+            }
+        }
+    }
+
     @Suppress("DEPRECATION")
     fun onTrimMemory(level: Int) {
         if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
             level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
         ) {
-            aiBitmapCache.evictAll()
-            navigatorThumbCache.evictAll()
-            thumbnailStore?.evictMemoryCache()
-            if (_uiState.value.toolMode != CanvasToolMode.COMPARE) {
-                _uiState.update {
-                    it.copy(
+            tileRenderJob?.cancel()
+            tileRenderJob = null
+            evictMemoryCaches()
+            _uiState.update { state ->
+                if (state.toolMode != CanvasToolMode.COMPARE) {
+                    state.copy(
+                        highResRegion = null,
                         compareBeforeBitmap = null,
                         revisionBBitmap = null,
                         compareDiffBitmap = null
                     )
+                } else {
+                    state.copy(highResRegion = null)
                 }
             }
         }
@@ -2751,41 +2955,66 @@ class DesignViewerViewModel : ViewModel() {
         revisionBJob?.cancel()
         revisionBJob = viewModelScope.launch {
             val loadedB = withContext(Dispatchers.IO) {
-                runCatching { DocumentLoader.loadFromUri(appContext, uri) }.getOrNull()
+                try {
+                    DocumentLoader.loadFromUri(appContext, uri)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    null
+                }
             } ?: return@launch
-            val pageIdx = _uiState.value.currentPageIndex
-            val bmpB = withContext(Dispatchers.IO) {
-                when (loadedB) {
-                    is LoadedDesignDocument.Ai -> {
-                        val fPath = loadedB.document.pdfFilePath
-                        val r = if (fPath != null) AiPdfRenderer(File(fPath), deleteFileOnClose = true)
-                        else AiPdfRenderer(appContext, loadedB.document.pdfBytes)
-                        r.use { renderer ->
-                            val p = pageIdx.coerceIn(0, (renderer.pageCount - 1).coerceAtLeast(0))
-                            renderer.renderPage(p, 2000)
+            try {
+                val pageIdx = _uiState.value.currentPageIndex
+                val bmpB = withContext(Dispatchers.IO) {
+                    when (loadedB) {
+                        is LoadedDesignDocument.Ai -> {
+                            val fPath = loadedB.document.pdfFilePath
+                            val r = if (fPath != null) AiPdfRenderer(File(fPath), deleteFileOnClose = true)
+                            else AiPdfRenderer(appContext, loadedB.document.pdfBytes)
+                            r.use { renderer ->
+                                val p = pageIdx.coerceIn(0, (renderer.pageCount - 1).coerceAtLeast(0))
+                                renderer.renderPage(p, 2000)
+                            }
                         }
+                        is LoadedDesignDocument.Psd -> BitmapConverter.toBitmap(loadedB.document.renderComposite(loadedB.document.layers.filter { it.initiallyVisible }.map { it.id }.toSet()))
+                        is LoadedDesignDocument.Indd -> loadedB.document.jpegPreviewBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                        is LoadedDesignDocument.Svg -> SvgAndroidRenderer.render(loadedB.document)
+                        is LoadedDesignDocument.Tiff -> loadedB.document.image?.let(BitmapConverter::toBitmap)
+                            ?: BitmapFactory.decodeByteArray(loadedB.document.rawBytes, 0, loadedB.document.rawBytes.size)
+                        is LoadedDesignDocument.Jpeg -> {
+                            val jpgB = loadedB.document
+                            JpegImageDecoder.decodeBaseBitmap(
+                                filePath = jpgB.filePath,
+                                rawWidth = jpgB.rawWidth,
+                                rawHeight = jpgB.rawHeight,
+                                exifOrientation = jpgB.exifOrientation,
+                                maxDimPx = JpegImageDecoder.MAX_BASE_DIM_PX
+                            )
+                        }
+                        else -> null
                     }
-                    is LoadedDesignDocument.Psd -> BitmapConverter.toBitmap(loadedB.document.renderComposite(loadedB.document.layers.filter { it.initiallyVisible }.map { it.id }.toSet()))
-                    is LoadedDesignDocument.Indd -> loadedB.document.jpegPreviewBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-                    is LoadedDesignDocument.Svg -> SvgAndroidRenderer.render(loadedB.document)
-                    is LoadedDesignDocument.Tiff -> loadedB.document.image?.let(BitmapConverter::toBitmap)
-                        ?: BitmapFactory.decodeByteArray(loadedB.document.rawBytes, 0, loadedB.document.rawBytes.size)
-                    else -> null
                 }
-            }
-            if (bmpB != null) {
-                val baseA = _uiState.value.activeVisualBitmap
-                _uiState.update {
-                    it.copy(
-                        revisionBBitmap = bmpB,
-                        revisionBName = loadedB.fileName,
-                        compareBeforeBitmap = bmpB,
-                        compareDiffBitmap = null,
-                        statusMessage = "B: ${loadedB.fileName}"
-                    )
+                if (bmpB != null) {
+                    val baseA = _uiState.value.activeVisualBitmap
+                    val strings = stringsFor(_uiState.value.settings.language)
+                    _uiState.update {
+                        it.copy(
+                            revisionBBitmap = bmpB,
+                            revisionBName = loadedB.fileName,
+                            compareBeforeBitmap = bmpB,
+                            compareDiffBitmap = null,
+                            statusMessage = strings.revisionBLoaded.format(loadedB.fileName)
+                        )
+                    }
+                    if (_uiState.value.compareMode == CompareMode.DIFF && baseA != null) {
+                        recomputeDiffBitmapAsync(baseA, bmpB)
+                    }
                 }
-                if (_uiState.value.compareMode == CompareMode.DIFF && baseA != null) {
-                    recomputeDiffBitmapAsync(baseA, bmpB)
+            } finally {
+                if (loadedB is LoadedDesignDocument.Jpeg) {
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        runCatching { File(loadedB.document.filePath).delete() }
+                    }
                 }
             }
         }
@@ -2803,11 +3032,12 @@ class DesignViewerViewModel : ViewModel() {
         val state = _uiState.value
         val docName = state.document?.fileName ?: "DesignViewer"
         viewModelScope.launch {
+            val strings = stringsFor(_uiState.value.settings.language)
             val res = withContext(Dispatchers.IO) {
                 ReviewReportExporter.exportCsv(context.applicationContext, docName, state.reviewBundle)
             }
             _uiState.update {
-                it.copy(statusMessage = if (res.success) res.displayPath else res.errorMessage ?: "Export failed")
+                it.copy(statusMessage = if (res.success) res.displayPath else res.errorMessage ?: strings.exportFailed)
             }
         }
     }
@@ -2815,12 +3045,13 @@ class DesignViewerViewModel : ViewModel() {
     fun exportReviewPdf(context: Context) {
         val state = _uiState.value
         val docName = state.document?.fileName ?: "DesignViewer"
+        val strings = stringsFor(state.settings.language)
         viewModelScope.launch {
             val res = withContext(Dispatchers.IO) {
                 ReviewReportExporter.exportPdfReport(context.applicationContext, docName, state.reviewBundle, state.activeVisualBitmap)
             }
             _uiState.update {
-                it.copy(statusMessage = if (res.success) res.displayPath else res.errorMessage ?: "Export failed")
+                it.copy(statusMessage = if (res.success) res.displayPath else res.errorMessage ?: strings.exportFailed)
             }
         }
     }
@@ -2852,7 +3083,9 @@ class DesignViewerViewModel : ViewModel() {
         val p1 = GeoControlPoint(0.2f, 0.8f, 5.3820, 52.1520)
         val p2 = GeoControlPoint(0.8f, 0.2f, 5.3920, 52.1580)
         val tf = GeoReferenceMath.fitFromTwoControlPoints(p1, p2, ratio)
-        _uiState.update { it.copy(geoAffineTransform = tf, statusMessage = "Georeference 2-Pt OK") }
+        val lang = _uiState.value.settings.language
+        val strings = stringsFor(lang)
+        _uiState.update { it.copy(geoAffineTransform = tf, statusMessage = strings.georeferenceOk) }
     }
 
     fun importGeoFile(context: Context, uri: Uri) {
@@ -2887,11 +3120,12 @@ class DesignViewerViewModel : ViewModel() {
                     GeoOverlayParser.parseGeoJson(name, raw, _uiState.value.activeCrs)
                 }
             }
+            val strings = stringsFor(_uiState.value.settings.language)
             _uiState.update {
                 it.copy(
                     geoLayer = layer,
                     showGeoOverlay = true,
-                    statusMessage = "${layer.name}: ${layer.features.size}"
+                    statusMessage = strings.layerFeatureInfo.format(layer.name, layer.features.size)
                 )
             }
         }
@@ -2968,12 +3202,13 @@ class DesignViewerViewModel : ViewModel() {
     fun exportWorkspaceZip(context: Context, ws: ProjectWorkspace, destUri: Uri) {
         val projStore = projectDataStore ?: return
         val annStore = annotationStore ?: return
+        val strings = stringsFor(_uiState.value.settings.language)
         viewModelScope.launch {
             val res = withContext(Dispatchers.IO) {
                 ReviewPackageExporter.exportToUri(context.applicationContext, destUri, ws, projStore, annStore)
             }
             _uiState.update {
-                it.copy(statusMessage = if (res.success) res.displayPath else res.errorMessage ?: "Export failed")
+                it.copy(statusMessage = if (res.success) res.displayPath else res.errorMessage ?: strings.exportFailed)
             }
         }
     }
@@ -3491,5 +3726,6 @@ class DesignViewerViewModel : ViewModel() {
     override fun onCleared() {
         super.onCleared()
         closeAiRenderer()
+        closeJpegSession()
     }
 }

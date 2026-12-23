@@ -92,6 +92,7 @@ fun formatBadgeColor(format: DesignFormat): Color = when (format) {
     DesignFormat.IDML -> Color(0xFFE84C88)
     DesignFormat.SVG -> Color(0xFF2FB67C)
     DesignFormat.TIFF -> Color(0xFF8E7CF6)
+    DesignFormat.JPEG -> Color(0xFFF2994A)
     DesignFormat.ARCHICAD_3D -> Color(0xFF00A8E8)
 }
 

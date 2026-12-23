@@ -414,6 +414,7 @@ private fun HomeMainContent(
             DesignFormat.IDML,
             DesignFormat.SVG,
             DesignFormat.TIFF,
+            DesignFormat.JPEG,
             DesignFormat.ARCHICAD_3D
         )
     }

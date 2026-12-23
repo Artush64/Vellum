@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.designviewer.app.model.DesignFormat
+import com.designviewer.app.model.JpegDocument
 import com.designviewer.app.model.LoadedDesignDocument
 import com.designviewer.app.parser.AiParser
 import com.designviewer.app.parser.IdmlParser
@@ -44,7 +45,7 @@ object DocumentLoader {
             val headerSlice = if (headerRead == header.size) header else header.copyOf(headerRead)
             val format = DesignFormat.fromFileNameOrBytes(fileName, headerSlice)
                 ?: throw IllegalArgumentException(
-                    "Unsupported file format for '$fileName'. Supported: .psd, .ai, .pdf, .indd, .idml, .svg, .tiff, .obj, .stl, .glb, .pln, .pla"
+                    "Unsupported file format for '$fileName'. Supported: .psd, .ai, .pdf, .indd, .idml, .svg, .tiff, .jpg, .jpeg, .obj, .stl, .glb, .pln, .pla"
                 )
 
             if (format == DesignFormat.AI || format == DesignFormat.PDF) {
@@ -55,13 +56,45 @@ object DocumentLoader {
                 val aiDoc = try {
                     AiParser.parseFile(tempFile)
                 } catch (t: Throwable) {
-                    tempFile.delete()
+                    if (tempFile.exists() && !tempFile.delete()) {
+                        android.util.Log.w("VellumLoader", "Failed to delete PDF/AI temp file after load error: ${tempFile.name}")
+                    }
                     throw t
                 }
                 if (aiDoc.pdfFilePath != tempFile.absolutePath) {
                     tempFile.delete()
                 }
                 return LoadedDesignDocument.Ai(fileName, aiDoc, format)
+            }
+
+            if (format == DesignFormat.JPEG) {
+                require(DesignFormat.hasJpegSignature(headerSlice)) {
+                    "Invalid or corrupt JPEG file '$fileName'"
+                }
+                val tempFile = File.createTempFile("jpeg_doc_", ".jpg", context.cacheDir)
+                try {
+                    FileOutputStream(tempFile).use { out ->
+                        input.copyTo(out, bufferSize = 65_536)
+                    }
+                    val meta = JpegImageDecoder.inspectMetadata(tempFile)
+                    return LoadedDesignDocument.Jpeg(
+                        fileName = fileName,
+                        document = JpegDocument(
+                            filePath = tempFile.absolutePath,
+                            fileSizeBytes = tempFile.length(),
+                            rawWidth = meta.rawWidth,
+                            rawHeight = meta.rawHeight,
+                            uprightWidth = meta.uprightWidth,
+                            uprightHeight = meta.uprightHeight,
+                            exifOrientation = meta.exifOrientation
+                        )
+                    )
+                } catch (t: Throwable) {
+                    if (tempFile.exists() && !tempFile.delete()) {
+                        android.util.Log.w("VellumJpeg", "Failed to delete JPEG temp file after load error: ${tempFile.name}")
+                    }
+                    throw t
+                }
             }
 
             val bytes = input.readBytes()
@@ -73,6 +106,7 @@ object DocumentLoader {
                 DesignFormat.IDML -> LoadedDesignDocument.Idml(fileName, IdmlParser.parse(bytes))
                 DesignFormat.SVG -> LoadedDesignDocument.Svg(fileName, SvgParser.parse(bytes))
                 DesignFormat.TIFF -> LoadedDesignDocument.Tiff(fileName, TiffParser.parse(bytes))
+                DesignFormat.JPEG -> error("Handled above")
                 DesignFormat.ARCHICAD_3D -> LoadedDesignDocument.Model3D(fileName, Model3DParser.parse(fileName, bytes))
             }
         }

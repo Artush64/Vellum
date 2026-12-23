@@ -464,6 +464,16 @@ data class TiffDocument(
     }
 }
 
+data class JpegDocument(
+    val filePath: String,
+    val fileSizeBytes: Long,
+    val rawWidth: Int,
+    val rawHeight: Int,
+    val uprightWidth: Int = rawWidth,
+    val uprightHeight: Int = rawHeight,
+    val exifOrientation: Int = 1
+)
+
 sealed interface LoadedDesignDocument {
     val fileName: String
     val format: DesignFormat
@@ -507,6 +517,13 @@ sealed interface LoadedDesignDocument {
         val document: TiffDocument
     ) : LoadedDesignDocument {
         override val format: DesignFormat = DesignFormat.TIFF
+    }
+
+    data class Jpeg(
+        override val fileName: String,
+        val document: JpegDocument
+    ) : LoadedDesignDocument {
+        override val format: DesignFormat = DesignFormat.JPEG
     }
 
     data class Model3D(

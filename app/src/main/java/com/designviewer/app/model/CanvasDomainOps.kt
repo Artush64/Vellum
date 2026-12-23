@@ -78,6 +78,7 @@ object CanvasDomainOps {
         is LoadedDesignDocument.Ai -> loaded.document.pdfByteLength
         is LoadedDesignDocument.Indd -> loaded.document.fileSizeBytes
         is LoadedDesignDocument.Tiff -> loaded.document.rawBytes.size.toLong()
+        is LoadedDesignDocument.Jpeg -> loaded.document.fileSizeBytes
         is LoadedDesignDocument.Svg -> loaded.document.rawSvgXml.length.toLong()
         is LoadedDesignDocument.Model3D -> loaded.document.fileSizeBytes
         else -> 0L

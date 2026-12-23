@@ -120,6 +120,7 @@ object ProjectIntelligenceBuilder {
             doc is LoadedDesignDocument.Indd -> doc.document.fileSizeBytes
             doc is LoadedDesignDocument.Ai -> doc.document.pdfByteLength
             doc is LoadedDesignDocument.Tiff -> doc.document.rawBytes.size.toLong()
+            doc is LoadedDesignDocument.Jpeg -> doc.document.fileSizeBytes
             else -> 0L
         }
 
@@ -529,6 +530,29 @@ object ProjectIntelligenceBuilder {
                             InspectorEntry(if (nl) "Compressie" else "Compression", tiff.compressionLabel),
                             InspectorEntry("Bits / Sample", "${tiff.bitsPerSample}"),
                             InspectorEntry("Samples / Pixel", "${tiff.samplesPerPixel}"),
+                            InspectorEntry(if (nl) "Bestandsgrootte" else "File Size", formatBytes(effectiveBytes))
+                        )
+                    )
+                )
+            }
+
+            is LoadedDesignDocument.Jpeg -> {
+                val jpg = doc.document
+                subtitle = "${jpg.uprightWidth}×${jpg.uprightHeight} px · JPEG · ${formatBytes(effectiveBytes)}"
+                kpis.add(InspectorMetric(if (nl) "Resolutie" else "Resolution", "${jpg.uprightWidth}×${jpg.uprightHeight}", accent = true))
+                kpis.add(InspectorMetric(if (nl) "Formaat" else "Format", "JPEG"))
+                kpis.add(InspectorMetric("EXIF", "${jpg.exifOrientation}"))
+                kpis.add(InspectorMetric(if (nl) "Grootte" else "File Size", formatBytes(effectiveBytes)))
+                sections.add(
+                    InspectorSection(
+                        id = "overview",
+                        title = if (nl) "Afbeelding & EXIF" else "Image & EXIF",
+                        summaryBadge = "JPEG",
+                        defaultExpanded = true,
+                        entries = listOf(
+                            InspectorEntry(if (nl) "Bestandsnaam" else "Filename", doc.fileName),
+                            InspectorEntry(if (nl) "Resolutie" else "Dimensions", "${jpg.uprightWidth} × ${jpg.uprightHeight} px"),
+                            InspectorEntry(if (nl) "EXIF-oriëntatie" else "EXIF Orientation", "${jpg.exifOrientation}"),
                             InspectorEntry(if (nl) "Bestandsgrootte" else "File Size", formatBytes(effectiveBytes))
                         )
                     )

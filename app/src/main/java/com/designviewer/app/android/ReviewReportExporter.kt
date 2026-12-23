@@ -157,7 +157,7 @@ object ReviewReportExporter {
             if (y + needed > pageH - margin) newPage()
         }
 
-        canvas.drawText("DesignViewer Review Report", margin, y, titlePaint)
+        canvas.drawText("Vellum Review Report", margin, y, titlePaint)
         y += 18f
         val dateStr = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
         canvas.drawText("$documentName  ·  $dateStr  ·  ID: ${bundle.docId.take(12)}", margin, y, mutedPaint)
@@ -308,6 +308,6 @@ object ReviewReportExporter {
 
     private fun sanitizeBase(raw: String): String {
         val noExt = raw.substringBeforeLast('.')
-        return noExt.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "DesignViewer" }
+        return noExt.replace(Regex("[^a-zA-Z0-9._-]"), "_").ifBlank { "Vellum" }
     }
 }

@@ -98,6 +98,7 @@ internal fun resolveHomeFormat(entry: RecentFileEntry): DesignFormat {
         "idml" -> DesignFormat.IDML
         "svg" -> DesignFormat.SVG
         "tif", "tiff" -> DesignFormat.TIFF
+        "jpg", "jpeg" -> DesignFormat.JPEG
         "obj", "stl", "glb", "dae", "pln", "pla", "3d" -> DesignFormat.ARCHICAD_3D
         else -> DesignFormat.entries.firstOrNull {
             it.displayName.equals(entry.formatName, ignoreCase = true)

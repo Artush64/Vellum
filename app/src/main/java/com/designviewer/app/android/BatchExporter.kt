@@ -301,6 +301,28 @@ object BatchExporter {
                     }
                 }
             }
+            is LoadedDesignDocument.Jpeg -> {
+                val jpg = loaded.document
+                try {
+                    val bmp = JpegImageDecoder.decodeBaseBitmap(
+                        filePath = jpg.filePath,
+                        rawWidth = jpg.rawWidth,
+                        rawHeight = jpg.rawHeight,
+                        exifOrientation = jpg.exifOrientation,
+                        maxDimPx = JpegImageDecoder.MAX_BASE_DIM_PX
+                    )
+                    if (bmp != null) {
+                        try {
+                            onPage(0, bmp)
+                            rendered++
+                        } finally {
+                            if (!bmp.isRecycled) bmp.recycle()
+                        }
+                    }
+                } finally {
+                    runCatching { File(jpg.filePath).delete() }
+                }
+            }
             is LoadedDesignDocument.Model3D -> {
                 loaded.document.embeddedPreviewBytes?.let { bytes ->
                     val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)

@@ -1313,17 +1313,30 @@ fun ZoomableCanvas(
                     val flipY = 160.dp.toPx()
                     val offsetDist = 96.dp.toPx()
                     val cx = tp.x.coerceIn(loupeR + 12f, (size.width - loupeR - 12f).coerceAtLeast(loupeR + 12f))
-                    val cy = if (tp.y < flipY) tp.y + offsetDist else tp.y - offsetDist
+                    val cy = ToolMath.clampLoupeCenterY(
+                        pointerY = tp.y,
+                        viewportHeight = size.height,
+                        loupeRadiusPx = loupeR,
+                        flipThresholdPx = flipY,
+                        offsetDistPx = offsetDist,
+                        marginPx = 12f
+                    )
                     val center = Offset(cx, cy)
 
                     screenToNorm(tp)?.let { norm ->
-                        val srcZoom = 2.5f
-                        val cropW = (imageBitmap.width / (scale * srcZoom)).roundToInt().coerceIn(8, imageBitmap.width)
-                        val cropH = (imageBitmap.height / (scale * srcZoom)).roundToInt().coerceIn(8, imageBitmap.height)
-                        val sx = ((norm.first * imageBitmap.width) - cropW * 0.5f).roundToInt()
-                            .coerceIn(0, (imageBitmap.width - cropW).coerceAtLeast(0))
-                        val sy = ((norm.second * imageBitmap.height) - cropH * 0.5f).roundToInt()
-                            .coerceIn(0, (imageBitmap.height - cropH).coerceAtLeast(0))
+                        val mapping = ToolMath.computeLoupeMapping(
+                            normX = norm.first,
+                            normY = norm.second,
+                            bitmapWidth = imageBitmap.width,
+                            bitmapHeight = imageBitmap.height,
+                            artWidthPx = artSize.width.toFloat(),
+                            artHeightPx = artSize.height.toFloat(),
+                            zoomScale = scale,
+                            loupeCenterX = center.x,
+                            loupeCenterY = center.y,
+                            loupeRadiusPx = loupeR,
+                            magnification = 2.5f
+                        ) ?: return@let
 
                         loupeClipPath.reset()
                         loupeClipPath.addOval(Rect(center.x - loupeR, center.y - loupeR, center.x + loupeR, center.y + loupeR))
@@ -1332,10 +1345,10 @@ fun ZoomableCanvas(
                         clipPath(clipCircle) {
                             drawImage(
                                 image = imageBitmap,
-                                srcOffset = IntOffset(sx, sy),
-                                srcSize = IntSize(cropW, cropH),
-                                dstOffset = IntOffset((center.x - loupeR).roundToInt(), (center.y - loupeR).roundToInt()),
-                                dstSize = IntSize((loupeR * 2f).roundToInt(), (loupeR * 2f).roundToInt()),
+                                srcOffset = IntOffset(mapping.srcLeft, mapping.srcTop),
+                                srcSize = IntSize(mapping.srcWidth, mapping.srcHeight),
+                                dstOffset = IntOffset(mapping.dstLeft, mapping.dstTop),
+                                dstSize = IntSize(mapping.dstWidth, mapping.dstHeight),
                                 filterQuality = FilterQuality.Medium
                             )
                         }
