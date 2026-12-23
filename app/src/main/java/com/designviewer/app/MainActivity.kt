@@ -232,7 +232,6 @@ class MainActivity : ComponentActivity() {
                         name.startsWith("ai_doc_") ||
                             name.startsWith("ai_preview_") ||
                             name.startsWith("ai_trimmed_") ||
-                            name.startsWith("jpeg_doc_") ||
                             name.startsWith("vellum_save_") ||
                             name.startsWith("vellum_copy_") ||
                             name.startsWith("gis_import")

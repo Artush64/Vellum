@@ -344,7 +344,18 @@ class DesignViewerViewModel : ViewModel() {
             )
         }
         viewModelScope.launch {
+            val activeJpegPaths = buildSet {
+                activeJpegSession?.tempFile?.absolutePath?.let(::add)
+                (_uiState.value.document as? LoadedDesignDocument.Jpeg)?.document?.filePath?.let(::add)
+            }
             val (workspaces, cacheBytes) = withContext(Dispatchers.IO) {
+                JpegImageDecoder.cleanupOrphanTempFiles(
+                    cacheDir = appContext.cacheDir,
+                    activeFilePaths = activeJpegPaths,
+                    onDeleteFailed = { name ->
+                        android.util.Log.w("VellumJpeg", "Failed to delete orphaned JPEG temp file: $name")
+                    }
+                )
                 wsStore.listWorkspaces() to (cache.getCacheSizeBytes() + thumbs.getCacheSizeBytes())
             }
             _uiState.update {

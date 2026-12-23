@@ -28,6 +28,42 @@ object JpegImageDecoder {
     const val MAX_BASE_DIM_PX = 2560
     const val FALLBACK_OOM_BASE_DIM_PX = 1280
     const val MAX_TILE_DIM_PX = 1800
+    const val ORPHAN_TEMP_MAX_AGE_MS = 24L * 60L * 60L * 1000L
+
+    /**
+     * Deletes orphaned `jpeg_doc_*.jpg` cache files older than [maxAgeMs], never touching
+     * files in [activeFilePaths] or non-matching entries. Safe for `Dispatchers.IO`.
+     * Reports only the bare filename to [onDeleteFailed] to avoid logging full paths.
+     */
+    fun cleanupOrphanTempFiles(
+        cacheDir: File,
+        activeFilePaths: Set<String> = emptySet(),
+        nowMs: Long = System.currentTimeMillis(),
+        maxAgeMs: Long = ORPHAN_TEMP_MAX_AGE_MS,
+        deleteFile: (File) -> Boolean = { it.delete() },
+        onDeleteFailed: (String) -> Unit = {}
+    ): Int {
+        val entries = cacheDir.listFiles() ?: return 0
+        val safeMaxAge = maxAgeMs.coerceAtLeast(0L)
+        var deleted = 0
+        for (file in entries) {
+            val name = file.name
+            if (!file.isFile || !name.startsWith("jpeg_doc_") || !name.endsWith(".jpg")) continue
+            if (file.absolutePath in activeFilePaths) continue
+            if (nowMs - file.lastModified() < safeMaxAge) continue
+            val ok = try {
+                deleteFile(file)
+            } catch (_: SecurityException) {
+                false
+            }
+            if (ok) {
+                deleted++
+            } else {
+                onDeleteFailed(name)
+            }
+        }
+        return deleted
+    }
 
     data class JpegMetadata(
         val rawWidth: Int,

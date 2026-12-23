@@ -156,4 +156,56 @@ class JpegPhase2ATest {
         assertEquals(8, decoder.computeSampleSize(20000, 15000, 2560))
         assertEquals(1, decoder.computeSampleSize(0, -10, 2560))
     }
+
+    @Test
+    fun cleanupOrphanTempFilesRespectsAgePatternActiveSetAndFailures() {
+        val decoder = com.designviewer.app.android.JpegImageDecoder
+        val dir = java.nio.file.Files.createTempDirectory("vellum_orphan_test_").toFile()
+        try {
+            val now = 10L * decoder.ORPHAN_TEMP_MAX_AGE_MS
+            val oldTime = now - decoder.ORPHAN_TEMP_MAX_AGE_MS - 1_000L
+            val recentTime = now - decoder.ORPHAN_TEMP_MAX_AGE_MS + 60_000L
+
+            val oldOrphan = java.io.File(dir, "jpeg_doc_old.jpg").apply { writeText("old"); setLastModified(oldTime) }
+            val recentFile = java.io.File(dir, "jpeg_doc_recent.jpg").apply { writeText("recent"); setLastModified(recentTime) }
+            val activeOld = java.io.File(dir, "jpeg_doc_active.jpg").apply { writeText("active"); setLastModified(oldTime) }
+            val wrongExt = java.io.File(dir, "jpeg_doc_wrong.png").apply { writeText("png"); setLastModified(oldTime) }
+            val wrongPrefix = java.io.File(dir, "other_doc.jpg").apply { writeText("other"); setLastModified(oldTime) }
+            val subDir = java.io.File(dir, "jpeg_doc_dir.jpg").apply { mkdirs(); setLastModified(oldTime) }
+
+            val deleted = decoder.cleanupOrphanTempFiles(
+                cacheDir = dir,
+                activeFilePaths = setOf(activeOld.absolutePath),
+                nowMs = now
+            )
+
+            assertEquals(1, deleted)
+            assertFalse(oldOrphan.exists())
+            assertTrue(recentFile.exists())
+            assertTrue(activeOld.exists())
+            assertTrue(wrongExt.exists())
+            assertTrue(wrongPrefix.exists())
+            assertTrue(subDir.exists())
+
+            val failedNames = mutableListOf<String>()
+            val failTarget = java.io.File(dir, "jpeg_doc_locked.jpg").apply { writeText("locked"); setLastModified(oldTime) }
+            val deletedOnFail = decoder.cleanupOrphanTempFiles(
+                cacheDir = dir,
+                activeFilePaths = setOf(activeOld.absolutePath),
+                nowMs = now,
+                deleteFile = { f ->
+                    if (f.name == failTarget.name) throw SecurityException("denied") else false
+                },
+                onDeleteFailed = { failedNames.add(it) }
+            )
+            assertEquals(0, deletedOnFail)
+            assertTrue(failTarget.exists())
+            assertEquals(listOf("jpeg_doc_locked.jpg"), failedNames)
+
+            // Non-existent directory (listFiles() == null) returns 0 safely.
+            assertEquals(0, decoder.cleanupOrphanTempFiles(java.io.File(dir, "does_not_exist"), nowMs = now))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }
