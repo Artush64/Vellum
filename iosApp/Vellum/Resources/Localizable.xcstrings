@@ -110,6 +110,18 @@
         "nl": { "stringUnit": { "state": "translated", "value": "Onversleutelde HTTP is alleen toegestaan voor lokale Vellum Bridge-computers op wifi" } }
       }
     },
+    "bridge.error.cross_origin_blocked": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Request blocked by Vellum Bridge security settings." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Verzoek geblokkeerd door de beveiligingsinstellingen van Vellum Bridge." } }
+      }
+    },
+    "bridge.error.file_not_found": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The requested file is no longer available in Vellum Bridge." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Het gevraagde bestand is niet meer beschikbaar in Vellum Bridge." } }
+      }
+    },
     "bridge.error.http_status": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "HTTP %lld" } },
@@ -128,6 +140,18 @@
         "nl": { "stringUnit": { "state": "translated", "value": "Ongeldig antwoord bij het importeren van 3D-model" } }
       }
     },
+    "bridge.error.invalid_filename": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Invalid file name." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Ongeldige bestandsnaam." } }
+      }
+    },
+    "bridge.error.invalid_pin": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Invalid pairing PIN. Check the PIN shown in Vellum Bridge." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Ongeldige koppelcode. Controleer de pincode in Vellum Bridge." } }
+      }
+    },
     "bridge.error.invalid_status": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Invalid status payload" } },
@@ -144,6 +168,18 @@
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Could not securely save the Vellum Bridge PIN to Keychain." } },
         "nl": { "stringUnit": { "state": "translated", "value": "Kon de Vellum Bridge-pincode niet veilig opslaan in de Sleutelhanger." } }
+      }
+    },
+    "bridge.error.too_many_pin_attempts": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Too many failed PIN attempts. Wait a moment and try again." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Te veel mislukte pincodepogingen. Wacht even en probeer het opnieuw." } }
+      }
+    },
+    "bridge.error.unknown_endpoint": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This Vellum Bridge version does not support that action." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Deze versie van Vellum Bridge ondersteunt deze actie niet." } }
       }
     },
     "bridge.error.url_credentials": {

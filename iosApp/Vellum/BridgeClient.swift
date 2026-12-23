@@ -293,7 +293,33 @@ enum BridgeClient {
         return L10n.string("bridge.info.indd_configured")
     }
 
-    static func formatHttpError(statusCode: Int, serverMessage: String?) -> String {
+    static func formatHttpError(statusCode: Int, errorCode: String? = nil, serverMessage: String?) -> String {
+        let normalizedCode = errorCode?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        switch normalizedCode {
+        case "invalid_pin":
+            return L10n.string("bridge.error.invalid_pin")
+        case "too_many_pin_attempts":
+            return L10n.string("bridge.error.too_many_pin_attempts")
+        case "invalid_filename":
+            return L10n.string("bridge.error.invalid_filename")
+        case "file_not_found":
+            return L10n.string("bridge.error.file_not_found")
+        case "unknown_endpoint":
+            return L10n.string("bridge.error.unknown_endpoint")
+        case "cross_origin_blocked":
+            return L10n.string("bridge.error.cross_origin_blocked")
+        default:
+            break
+        }
+        // Backwards-compatible fallback for older Vellum Bridge servers without `errorCode`.
+        switch statusCode {
+        case 401:
+            return L10n.string("bridge.error.invalid_pin")
+        case 429:
+            return L10n.string("bridge.error.too_many_pin_attempts")
+        default:
+            break
+        }
         let trimmed = serverMessage?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !trimmed.isEmpty {
             return L10n.format("bridge.error.http_status_detail", statusCode, trimmed)
@@ -331,8 +357,9 @@ enum BridgeClient {
         let (data, resp) = try await nonRedirectingSession.data(for: req)
         if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             let errObj = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let errorCode = errObj?["errorCode"] as? String
             let serverMsg = (errObj?["error"] as? String) ?? (errObj?["message"] as? String)
-            let msg = formatHttpError(statusCode: http.statusCode, serverMessage: serverMsg)
+            let msg = formatHttpError(statusCode: http.statusCode, errorCode: errorCode, serverMessage: serverMsg)
             throw NSError(domain: "VellumBridge", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
         }
         return data

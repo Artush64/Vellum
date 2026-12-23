@@ -23,12 +23,18 @@ final class LocalizationParityTests: XCTestCase {
         "bridge.connect_to_computer",
         "bridge.connected",
         "bridge.error.cleartext_lan_only",
+        "bridge.error.cross_origin_blocked",
+        "bridge.error.file_not_found",
         "bridge.error.http_status",
         "bridge.error.http_status_detail",
         "bridge.error.invalid_3d_response",
+        "bridge.error.invalid_filename",
+        "bridge.error.invalid_pin",
         "bridge.error.invalid_status",
         "bridge.error.invalid_url",
         "bridge.error.pin_save_fallback",
+        "bridge.error.too_many_pin_attempts",
+        "bridge.error.unknown_endpoint",
         "bridge.error.url_credentials",
         "bridge.import_live_3d",
         "bridge.info.indd_configured",
@@ -209,6 +215,115 @@ final class LocalizationParityTests: XCTestCase {
         XCTAssertEqual(BridgeClient.formatHttpError(statusCode: 502, serverMessage: "   "), "HTTP 502")
         XCTAssertEqual(BridgeClient.formatHttpError(statusCode: 503, serverMessage: nil), "HTTP 503")
         XCTAssertEqual(SvgSecurityError.malformedXml(L10n.string("svg.error.parse_failed", in: appBundle)).errorDescription, "Ongeldige SVG-XML (parsen mislukt).")
+    }
+
+    func testBridgeKnownAndUnknownHttpErrorLocalization() {
+        let previous = L10n.currentLanguage
+        defer { L10n.currentLanguage = previous }
+
+        L10n.currentLanguage = .en
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 401, errorCode: "invalid_pin", serverMessage: "Invalid pairing PIN"),
+            "Invalid pairing PIN. Check the PIN shown in Vellum Bridge."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 401, errorCode: nil, serverMessage: "Invalid PIN"),
+            "Invalid pairing PIN. Check the PIN shown in Vellum Bridge."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 429, errorCode: "too_many_pin_attempts", serverMessage: "Too many failed PIN attempts"),
+            "Too many failed PIN attempts. Wait a moment and try again."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 429, errorCode: nil, serverMessage: "Too many failed PIN attempts"),
+            "Too many failed PIN attempts. Wait a moment and try again."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 404, errorCode: "file_not_found", serverMessage: "File not found"),
+            "The requested file is no longer available in Vellum Bridge."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 400, errorCode: "invalid_filename", serverMessage: "Invalid filename"),
+            "Invalid file name."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 403, errorCode: "cross_origin_blocked", serverMessage: "Cross-origin POST blocked"),
+            "Request blocked by Vellum Bridge security settings."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 403, errorCode: nil, serverMessage: "Cross-origin POST blocked"),
+            "Vellum Bridge error (HTTP 403): Cross-origin POST blocked"
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 404, errorCode: "unknown_endpoint", serverMessage: "Unknown endpoint"),
+            "This Vellum Bridge version does not support that action."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 404, errorCode: nil, serverMessage: "Unknown endpoint"),
+            "Vellum Bridge error (HTTP 404): Unknown endpoint"
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 400, errorCode: "some_future_code", serverMessage: "No active Archicad window"),
+            "Vellum Bridge error (HTTP 400): No active Archicad window"
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 500, errorCode: nil, serverMessage: "  Archicad offline  "),
+            "Vellum Bridge error (HTTP 500): Archicad offline"
+        )
+        XCTAssertEqual(BridgeClient.formatHttpError(statusCode: 502, errorCode: nil, serverMessage: "   "), "HTTP 502")
+        XCTAssertEqual(BridgeClient.formatHttpError(statusCode: 503, errorCode: nil, serverMessage: nil), "HTTP 503")
+
+        L10n.currentLanguage = .nl
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 401, errorCode: "invalid_pin", serverMessage: "Invalid pairing PIN"),
+            "Ongeldige koppelcode. Controleer de pincode in Vellum Bridge."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 401, errorCode: nil, serverMessage: "Invalid PIN"),
+            "Ongeldige koppelcode. Controleer de pincode in Vellum Bridge."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 429, errorCode: "too_many_pin_attempts", serverMessage: "Too many failed PIN attempts"),
+            "Te veel mislukte pincodepogingen. Wacht even en probeer het opnieuw."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 429, errorCode: nil, serverMessage: "Too many failed PIN attempts"),
+            "Te veel mislukte pincodepogingen. Wacht even en probeer het opnieuw."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 404, errorCode: "file_not_found", serverMessage: "File not found"),
+            "Het gevraagde bestand is niet meer beschikbaar in Vellum Bridge."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 400, errorCode: "invalid_filename", serverMessage: "Invalid filename"),
+            "Ongeldige bestandsnaam."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 403, errorCode: "cross_origin_blocked", serverMessage: "Cross-origin POST blocked"),
+            "Verzoek geblokkeerd door de beveiligingsinstellingen van Vellum Bridge."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 403, errorCode: nil, serverMessage: "Cross-origin POST blocked"),
+            "Vellum Bridge-fout (HTTP 403): Cross-origin POST blocked"
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 404, errorCode: "unknown_endpoint", serverMessage: "Unknown endpoint"),
+            "Deze versie van Vellum Bridge ondersteunt deze actie niet."
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 404, errorCode: nil, serverMessage: "Unknown endpoint"),
+            "Vellum Bridge-fout (HTTP 404): Unknown endpoint"
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 400, errorCode: "some_future_code", serverMessage: "No active Archicad window"),
+            "Vellum Bridge-fout (HTTP 400): No active Archicad window"
+        )
+        XCTAssertEqual(
+            BridgeClient.formatHttpError(statusCode: 500, errorCode: nil, serverMessage: "  Archicad offline  "),
+            "Vellum Bridge-fout (HTTP 500): Archicad offline"
+        )
+        XCTAssertEqual(BridgeClient.formatHttpError(statusCode: 502, errorCode: nil, serverMessage: "   "), "HTTP 502")
+        XCTAssertEqual(BridgeClient.formatHttpError(statusCode: 503, errorCode: nil, serverMessage: nil), "HTTP 503")
     }
 }
 

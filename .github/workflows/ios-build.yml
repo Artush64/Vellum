@@ -5,6 +5,12 @@ on:
   push:
     paths:
       - "iosApp/**"
+      - "companion/**"
+      - ".github/workflows/ios-build.yml"
+  pull_request:
+    paths:
+      - "iosApp/**"
+      - "companion/**"
       - ".github/workflows/ios-build.yml"
 
 jobs:
@@ -13,6 +19,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Check Vellum Bridge Python syntax
+        run: python3 -m py_compile companion/vellum_bridge.py
 
       - name: Inspect preinstalled Xcode and iOS runtimes
         run: |

@@ -99,3 +99,26 @@ Both FCC and Copilot reported **"82 keys"** in `Localizable.xcstrings`. Direct J
 ## 6. Final Verdict
 
 **PASS WITH CONDITIONS** — Ready for a fresh `macos-15` CI verification run on `validate/n3c-phase2` once committed/pushed, followed by a separate merge decision.
+
+---
+
+## Addendum — Bridge Error Localization (Post-`6e6df3c`)
+
+- **Branch / base HEAD:** `validate/n3c-phase2` @ `6e6df3c8ffe4e38add7f664c8ca94b4f4eabaca7` (changes uncommitted; not pushed or merged).
+- **Previous CI run:** GitHub Actions `macos-15` Run [51201130717](https://github.com/Artush64/Vellum/actions/runs/51201130717) (`6e6df3c8`, `conclusion = success`) — does **not** cover the addendum edits below.
+- **Problem addressed:** Known Vellum Bridge errors (such as `Invalid pairing PIN` / `Invalid PIN` and `Too many failed PIN attempts`) displayed English server text inside localized HTTP framing when Dutch was selected.
+- **Exact changes:**
+  1. `companion/vellum_bridge.py`: Kept existing `"ok": False` and `"error"` fields unchanged and added backwards-compatible `"errorCode"` identifiers on 6 known auth/validation error responses (`invalid_pin`, `too_many_pin_attempts`, `invalid_filename`, `file_not_found`, `unknown_endpoint`, `cross_origin_blocked`).
+  2. `iosApp/Vellum/Resources/Localizable.xcstrings`: Added 6 EN/NL keys (`92` → **`98`** keys; `InfoPlist.xcstrings` remains `1` key, total `99`):
+     - `bridge.error.cross_origin_blocked`
+     - `bridge.error.file_not_found`
+     - `bridge.error.invalid_filename`
+     - `bridge.error.invalid_pin`
+     - `bridge.error.too_many_pin_attempts`
+     - `bridge.error.unknown_endpoint`
+  3. `iosApp/Vellum/BridgeClient.swift`: Updated `formatHttpError(statusCode:errorCode:serverMessage:)` to map known `errorCode` values first, fall back to HTTP `401`/`429` for older Bridge servers without `errorCode`, and preserve trimmed server diagnostic text inside localized `bridge.error.http_status_detail` framing for unexpected/future errors (or `HTTP %lld` when blank/nil). Passed `errObj?["errorCode"] as? String` from `request(...)`.
+  4. `iosApp/VellumTests/LocalizationParityTests.swift`: Added all 6 keys to `allRequiredKeys` (`98` total) and added `testBridgeKnownAndUnknownHttpErrorLocalization()` asserting full EN/NL strings for `invalid_pin`, `401` fallback, `too_many_pin_attempts`, `429` fallback, `file_not_found`, `invalid_filename`, unknown `errorCode`, unknown `500` detail, blank/nil `502`/`503`, and language switching.
+- **Verification status:**
+  - *Verified locally (Windows):* `Localizable.xcstrings` JSON parse (`98` keys, `0` missing/blank EN/NL, `0` format-specifier mismatches), `allRequiredKeys` exact 1:1 parity (`98/98`), `InfoPlist.xcstrings` (`1` key), `python -m py_compile companion/vellum_bridge.py` (if Python available), and `git diff --check`.
+  - *Not yet executed:* `xcodebuild test` / `VellumTests` on `macos-15` for these new uncommitted edits (no macOS/Xcode on this host; commit/push prohibited in this task).
+  - *Untested:* Physical iPad QA against a live Vellum Bridge server.
