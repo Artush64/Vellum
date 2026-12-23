@@ -1,8 +1,8 @@
-# Vellum (DesignViewer) — Complete Project Documentation
+# Vellum — Complete Project Documentation
 
 > **Project Root:** `C:\Users\artus\.gemini\antigravity\scratch\DesignViewer`  
 > **App Name:** **Vellum** (Gradle root `DesignViewer`, Android `applicationId = "com.designviewer.app"`, `versionName = "1.0.0"`, `versionCode = 1`)  
-> **Platforms:** Native Android Tablet App (primary — Kotlin + Jetpack Compose + Material 3 + OpenGL ES 2.0), Windows Desktop Companion (**Vellum Bridge**, Python 3.11), and Native iPadOS/iOS Port (`iosApp/`, SwiftUI + Metal + PDFKit + PencilKit).
+> **Platforms:** **Vellum for Android** (primary — Kotlin + Jetpack Compose + Material 3 + OpenGL ES 2.0), Optional Desktop Helper (**Vellum Bridge**, Python 3.11), and **Vellum for iPad** (`iosApp/`, SwiftUI + PDFKit + PencilKit + SceneKit/ModelIO — in early development).
 
 ---
 
@@ -144,7 +144,7 @@ DesignViewer/
 │   ├── vellum_bridge.py                     # Python 3.11 HTTP/UDP server + Tapir Live 3D
 │   ├── Start_Vellum_Bridge.bat              # 1-click launcher
 │   ├── build_windows_exe.bat                # PyInstaller standalone .exe builder
-│   └── README_FOR_FRIENDS.md                # End-user setup guide (EN + NL)
+│   └── BRIDGE_SETUP.md                        # End-user setup guide (EN + NL)
 ├── iosApp/                                  # Native SwiftUI + Metal iPadOS/iOS port
 │   ├── project.yml                          # XcodeGen project definition
 │   └── Vellum/                              # VellumApp, HomeView, PdfAiViewer, Model3DViewer,
@@ -216,7 +216,7 @@ DesignViewer/
 
 ---
 
-## 6. Vellum Bridge Desktop Companion (`companion/`)
+## 6. Vellum Bridge (Optional Desktop Helper)
 
 - **Runtime:** Python 3.11 standard library (`vellum_bridge.py`), HTTP server on **port `8765`** + UDP broadcast discovery on **port `8766`**.
 - **Launchers:** `Start_Vellum_Bridge.bat` or standalone `VellumBridge.exe` via `build_windows_exe.bat`.
@@ -234,7 +234,7 @@ DesignViewer/
 
 ---
 
-## 7. Native iPadOS / iOS Port (`iosApp/`)
+## 7. Vellum for iPad (`iosApp/`)
 
 - **Stack:** SwiftUI + Metal (`Model3DViewer.swift` with perspective/ortho presets) + PDFKit + PencilKit (`PdfAiViewer.swift`) + VoiceOver accessibility + Vellum Bridge LAN discovery (`BridgeClient.swift`, `BridgeSyncSheet.swift`).
 - **Project Generation & CI:** Defined in `iosApp/project.yml` (XcodeGen) and compiled automatically on GitHub Actions `macos-15` via `.github/workflows/ios-build.yml`, producing an unsigned `Vellum-iPadOS.ipa` artifact ready for Sideloadly/AltStore sideloading or future App Store Connect signing.

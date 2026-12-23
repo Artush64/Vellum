@@ -1,6 +1,10 @@
 name: Vellum
 options:
   bundleIdPrefix: com.vellumstudio
+  developmentLanguage: en
+  knownRegions:
+    - en
+    - nl
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true

@@ -522,4 +522,110 @@ object ToolMath {
             k = (kF * 100.0).roundToInt().coerceIn(0, 100)
         )
     }
+
+    /**
+     * Computes isotropic source-crop and destination rectangles for a circular magnifying loupe
+     * so the crosshair at `(loupeCenterX, loupeCenterY)` always stays locked onto `(normX, normY)`
+     * at every zoom level, aspect ratio, and image edge (filling out-of-bounds areas with backdrop).
+     */
+    fun computeLoupeMapping(
+        normX: Float,
+        normY: Float,
+        bitmapWidth: Int,
+        bitmapHeight: Int,
+        artWidthPx: Float,
+        artHeightPx: Float,
+        zoomScale: Float,
+        loupeCenterX: Float,
+        loupeCenterY: Float,
+        loupeRadiusPx: Float,
+        magnification: Float = 2.5f
+    ): LoupeImageMapping? {
+        if (bitmapWidth <= 0 || bitmapHeight <= 0 ||
+            artWidthPx <= 0f || artHeightPx <= 0f ||
+            zoomScale <= 0f || loupeRadiusPx <= 0f || magnification <= 0f
+        ) {
+            return null
+        }
+
+        val loupeDiameter = loupeRadiusPx * 2f
+        val pxPerScreenPx = bitmapWidth.toFloat() / (artWidthPx * zoomScale)
+        val cropPx = ((loupeDiameter / magnification) * pxPerScreenPx)
+            .coerceIn(8f, maxOf(bitmapWidth, bitmapHeight).toFloat())
+
+        val centerPxX = normX.coerceIn(0f, 1f) * bitmapWidth.toFloat()
+        val centerPxY = normY.coerceIn(0f, 1f) * bitmapHeight.toFloat()
+        val srcLeftF = centerPxX - cropPx * 0.5f
+        val srcTopF = centerPxY - cropPx * 0.5f
+        val srcRightF = srcLeftF + cropPx
+        val srcBottomF = srcTopF + cropPx
+
+        val visLeftF = srcLeftF.coerceIn(0f, bitmapWidth.toFloat())
+        val visTopF = srcTopF.coerceIn(0f, bitmapHeight.toFloat())
+        val visRightF = srcRightF.coerceIn(0f, bitmapWidth.toFloat())
+        val visBottomF = srcBottomF.coerceIn(0f, bitmapHeight.toFloat())
+        if (visRightF <= visLeftF || visBottomF <= visTopF) return null
+
+        val dstOriginX = loupeCenterX - loupeRadiusPx
+        val dstOriginY = loupeCenterY - loupeRadiusPx
+        val invCrop = loupeDiameter / cropPx
+
+        val dstLeftF = dstOriginX + (visLeftF - srcLeftF) * invCrop
+        val dstTopF = dstOriginY + (visTopF - srcTopF) * invCrop
+        val dstRightF = dstOriginX + (visRightF - srcLeftF) * invCrop
+        val dstBottomF = dstOriginY + (visBottomF - srcTopF) * invCrop
+
+        val srcLeft = visLeftF.roundToInt().coerceIn(0, (bitmapWidth - 1).coerceAtLeast(0))
+        val srcTop = visTopF.roundToInt().coerceIn(0, (bitmapHeight - 1).coerceAtLeast(0))
+        val srcWidth = (visRightF - visLeftF).roundToInt().coerceIn(1, (bitmapWidth - srcLeft).coerceAtLeast(1))
+        val srcHeight = (visBottomF - visTopF).roundToInt().coerceIn(1, (bitmapHeight - srcTop).coerceAtLeast(1))
+
+        val dstLeft = dstLeftF.roundToInt()
+        val dstTop = dstTopF.roundToInt()
+        val dstWidth = (dstRightF - dstLeftF).roundToInt().coerceAtLeast(1)
+        val dstHeight = (dstBottomF - dstTopF).roundToInt().coerceAtLeast(1)
+
+        return LoupeImageMapping(
+            srcLeft = srcLeft,
+            srcTop = srcTop,
+            srcWidth = srcWidth,
+            srcHeight = srcHeight,
+            dstLeft = dstLeft,
+            dstTop = dstTop,
+            dstWidth = dstWidth,
+            dstHeight = dstHeight
+        )
+    }
+
+    /**
+     * Clamps the vertical center of the circular magnifying loupe within the viewport safe bounds,
+     * falling back to the vertical midpoint when the viewport is shorter than the loupe + margins.
+     */
+    fun clampLoupeCenterY(
+        pointerY: Float,
+        viewportHeight: Float,
+        loupeRadiusPx: Float,
+        flipThresholdPx: Float,
+        offsetDistPx: Float,
+        marginPx: Float = 12f
+    ): Float {
+        val rawY = if (pointerY < flipThresholdPx) pointerY + offsetDistPx else pointerY - offsetDistPx
+        val pad = loupeRadiusPx + marginPx
+        return if (viewportHeight <= pad * 2f) {
+            viewportHeight * 0.5f
+        } else {
+            rawY.coerceIn(pad, viewportHeight - pad)
+        }
+    }
 }
+
+data class LoupeImageMapping(
+    val srcLeft: Int,
+    val srcTop: Int,
+    val srcWidth: Int,
+    val srcHeight: Int,
+    val dstLeft: Int,
+    val dstTop: Int,
+    val dstWidth: Int,
+    val dstHeight: Int
+)

@@ -53,6 +53,8 @@
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="image/svg+xml" />
                 <data android:mimeType="image/tiff" />
+                <data android:mimeType="image/jpeg" />
+                <data android:mimeType="image/jpg" />
                 <data android:mimeType="model/gltf-binary" />
                 <data android:mimeType="model/vnd.collada+xml" />
                 <data android:mimeType="model/obj" />
@@ -93,6 +95,12 @@
                 <data android:pathPattern=".*\\.tiff" />
                 <data android:pathPattern=".*\\..*\\.tiff" />
                 <data android:pathPattern=".*\\.TIFF" />
+                <data android:pathPattern=".*\\.jpg" />
+                <data android:pathPattern=".*\\..*\\.jpg" />
+                <data android:pathPattern=".*\\.JPG" />
+                <data android:pathPattern=".*\\.jpeg" />
+                <data android:pathPattern=".*\\..*\\.jpeg" />
+                <data android:pathPattern=".*\\.JPEG" />
                 <data android:pathPattern=".*\\.obj" />
                 <data android:pathPattern=".*\\..*\\.obj" />
                 <data android:pathPattern=".*\\.OBJ" />

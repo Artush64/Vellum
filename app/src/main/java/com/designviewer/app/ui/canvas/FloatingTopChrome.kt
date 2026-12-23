@@ -104,6 +104,7 @@ fun FilePill(
         DesignFormat.IDML -> "IDML"
         DesignFormat.SVG -> "SVG"
         DesignFormat.TIFF -> "TIFF"
+        DesignFormat.JPEG -> "JPEG"
         DesignFormat.ARCHICAD_3D -> "Archicad 3D"
     }
 

@@ -49,35 +49,36 @@ struct Model3DViewer: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(CameraPreset3D.allCases, id: \.self) { preset in
-                                Button(preset.rawValue) {
+                                let label = preset.localizedTitle(s)
+                                Button(label) {
                                     activePreset = preset
                                     presetRevision += 1
                                 }
                                 .buttonStyle(.borderedProminent)
                                 .tint(activePreset == preset ? p.accent : p.card)
                                 .foregroundColor(activePreset == preset ? .black : p.text)
-                                .accessibilityLabel("Camera view \(preset.rawValue)")
+                                .accessibilityLabel(s.cameraViewA11y(label))
                             }
 
                             Divider().frame(height: 22)
 
-                            Picker("Render", selection: $renderMode) {
+                            Picker(s.renderPicker, selection: $renderMode) {
                                 Text(s.shaded).tag(RenderMode3D.shaded)
                                 Text(s.clay).tag(RenderMode3D.clay)
                                 Text(s.wireframe).tag(RenderMode3D.wireframe)
                             }
                             .pickerStyle(.segmented)
                             .frame(width: 210)
-                            .accessibilityLabel("3D Shading Mode")
+                            .accessibilityLabel(s.shadingModeA11y)
 
                             Button {
                                 isOrthographic.toggle()
                             } label: {
-                                Label(isOrthographic ? "Ortho" : "Persp", systemImage: isOrthographic ? "cube" : "viewfinder")
+                                Label(isOrthographic ? s.orthoShort : s.perspShort, systemImage: isOrthographic ? "cube" : "viewfinder")
                             }
                             .buttonStyle(.bordered)
                             .tint(isOrthographic ? p.accent : p.textSecondary)
-                            .accessibilityLabel(isOrthographic ? "Orthographic projection" : "Perspective projection")
+                            .accessibilityLabel(isOrthographic ? s.orthoProjectionA11y : s.perspProjectionA11y)
 
                             Divider().frame(height: 22)
 
@@ -93,7 +94,7 @@ struct Model3DViewer: View {
                             Button {
                                 showPartsSheet.toggle()
                             } label: {
-                                Label("\(s.partsLabel) (\(parts.count))", systemImage: "square.stack.3d.up")
+                                Label(s.partsCount(parts.count), systemImage: "square.stack.3d.up")
                             }
                             .buttonStyle(.bordered)
                             .accessibilityLabel(s.partsLabel)
@@ -195,7 +196,7 @@ struct Model3DViewer: View {
             func walk(_ node: SCNNode) {
                 if node.geometry != nil {
                     let cleanName = (node.name?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 }
-                        ?? "Element \(idx + 1)"
+                        ?? store.strings.elementNumbered(idx + 1)
                     node.setValue(idx, forKey: "vellumPartId")
                     collected.append(ModelPartItem(id: idx, name: cleanName, isVisible: true))
                     idx += 1

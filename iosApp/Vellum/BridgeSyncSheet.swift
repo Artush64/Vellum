@@ -25,7 +25,7 @@ struct BridgeSyncSheet: View {
             List {
                 Section {
                     HStack {
-                        Text(isScanning ? (store.language == .nl ? "Zoeken op Wi-Fi…" : "Scanning Wi-Fi…") : s.desktopBridge)
+                        Text(isScanning ? s.scanningWifi : s.bridgeName)
                             .font(.subheadline.weight(.semibold))
                         Spacer()
                         Button {
@@ -62,11 +62,11 @@ struct BridgeSyncSheet: View {
                         }
                     }
 
-                    DisclosureGroup(store.language == .nl ? "Handmatig IP / PIN" : "Manual IP / PIN", isExpanded: $showManual) {
+                    DisclosureGroup(s.manualIpPin, isExpanded: $showManual) {
                         TextField("http://192.168.1.42:8765", text: $hostInput)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                        SecureField("PIN (optional)", text: $pinInput)
+                        SecureField(s.pinPlaceholder, text: $pinInput)
                         Button(s.connect) {
                             Task { await connect(url: hostInput, pin: pinInput) }
                         }
@@ -89,7 +89,7 @@ struct BridgeSyncSheet: View {
                                 Task { await pull3D() }
                             } label: {
                                 HStack {
-                                    Label(s.pullLive3d, systemImage: "square.and.arrow.down.on.square")
+                                    Label(s.importLive3d, systemImage: "square.and.arrow.down.on.square")
                                     Spacer()
                                     if isPulling3D { ProgressView() }
                                 }
@@ -107,7 +107,7 @@ struct BridgeSyncSheet: View {
                     }
 
                     if !files.isEmpty {
-                        Section("Sync Folder (\(files.count))") {
+                        Section(s.syncFolderCount(files.count)) {
                             ForEach(files) { f in
                                 Button {
                                     Task { await openSynced(f.name) }
@@ -140,7 +140,7 @@ struct BridgeSyncSheet: View {
                     }
                 }
             }
-            .navigationTitle(s.desktopBridge)
+            .navigationTitle(s.bridgeName)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(s.done) { dismiss() }
@@ -183,7 +183,7 @@ struct BridgeSyncSheet: View {
                 status = nil
                 files = []
                 showManual = true
-                errorMsg = store.bridgeCredentialError ?? "Could not securely save Bridge PIN to Keychain."
+                errorMsg = store.bridgeCredentialError ?? store.strings.bridgePinSaveFallback
                 isConnecting = false
                 return
             }

@@ -194,6 +194,12 @@ fun SimpleImageViewerPane(
                                 StilleKeyValueRow(strings.sizeLabel, "%.1f KB".format(tiff.rawBytes.size / 1024.0))
                                 StilleKeyValueRow(strings.exportFormat, "TIFF (${tiff.compressionLabel})")
                             }
+                            is LoadedDesignDocument.Jpeg -> {
+                                val jpg = document.document
+                                StilleKeyValueRow(strings.dimensionsLabel, "${jpg.uprightWidth} × ${jpg.uprightHeight} px")
+                                StilleKeyValueRow(strings.sizeLabel, "%.1f KB".format(jpg.fileSizeBytes / 1024.0))
+                                StilleKeyValueRow(strings.exportFormat, "JPEG")
+                            }
                             else -> Unit
                         }
                     }

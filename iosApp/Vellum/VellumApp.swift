@@ -8,6 +8,7 @@ struct VellumApp: App {
         WindowGroup {
             HomeView()
                 .environmentObject(store)
+                .environment(\.locale, store.locale)
         }
     }
 }

@@ -16,19 +16,19 @@ enum KeychainError: Error, LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .encodingFailed:
-            return "Could not encode secret for Keychain storage."
+            return L10n.string("keychain.error.encoding")
         case .unexpectedData:
-            return "Keychain returned unexpected secret data."
+            return L10n.string("keychain.error.unexpected_data")
         case .osStatus(let status):
-            return "Keychain operation failed (OSStatus \(status))."
+            return L10n.format("keychain.error.os_status", Int(status))
         case .verificationFailed:
-            return "Keychain verification failed after saving the Bridge PIN."
+            return L10n.string("keychain.error.verification_failed")
         case .rollbackFailed(let action, let verificationError, let rollbackError):
             switch action {
             case .restorePrevious:
-                return "Keychain verification failed (\(verificationError)), and restoring the previous Bridge PIN also failed (\(rollbackError))."
+                return L10n.format("keychain.error.rollback_restore_failed", verificationError, rollbackError)
             case .deleteNew:
-                return "Keychain verification failed (\(verificationError)), and deleting the newly created Bridge PIN entry also failed (\(rollbackError))."
+                return L10n.format("keychain.error.rollback_delete_failed", verificationError, rollbackError)
             }
         }
     }

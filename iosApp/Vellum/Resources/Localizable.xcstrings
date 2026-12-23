@@ -1,0 +1,608 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "a11y.camera_view": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Camera view %@" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Cameraweergave %@" } }
+      }
+    },
+    "a11y.file_card_offline": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%1$@, %2$@, available offline" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "%1$@, %2$@, offline beschikbaar" } }
+      }
+    },
+    "a11y.markup_disable_hint": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Disable Apple Pencil markup" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Aantekeningen met Apple Pencil uitschakelen" } }
+      }
+    },
+    "a11y.markup_enable_hint": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Enable Apple Pencil markup" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Aantekeningen met Apple Pencil inschakelen" } }
+      }
+    },
+    "a11y.next_page": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Next page" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Volgende pagina" } }
+      }
+    },
+    "a11y.ortho_projection": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Orthographic projection" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Orthografische projectie" } }
+      }
+    },
+    "a11y.page_number": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Page %lld" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Pagina %lld" } }
+      }
+    },
+    "a11y.page_of_total": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Page %1$lld of %2$lld" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Pagina %1$lld van %2$lld" } }
+      }
+    },
+    "a11y.persp_projection": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Perspective projection" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Perspectiefprojectie" } }
+      }
+    },
+    "a11y.previous_page": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Previous page" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Vorige pagina" } }
+      }
+    },
+    "a11y.shading_mode": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "3D Shading Mode" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "3D-weergavemodus" } }
+      }
+    },
+    "action.open_file": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Open File" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Bestand openen" } }
+      }
+    },
+    "app.name": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Vellum" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Vellum" } }
+      }
+    },
+    "bridge.configure_indd": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Configure InDesign Previews" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "InDesign-voorvertoning instellen" } }
+      }
+    },
+    "bridge.connect": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Connect" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Verbinden" } }
+      }
+    },
+    "bridge.connect_to_computer": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Connect to computer" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Verbind met computer" } }
+      }
+    },
+    "bridge.connected": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Connected" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Verbonden" } }
+      }
+    },
+    "bridge.error.cleartext_lan_only": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Cleartext HTTP is only allowed for local LAN Vellum Bridge hosts" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Onversleutelde HTTP is alleen toegestaan voor lokale Vellum Bridge-computers op wifi" } }
+      }
+    },
+    "bridge.error.cross_origin_blocked": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Request blocked by Vellum Bridge security settings." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Verzoek geblokkeerd door de beveiligingsinstellingen van Vellum Bridge." } }
+      }
+    },
+    "bridge.error.file_not_found": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The requested file is no longer available in Vellum Bridge." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Het gevraagde bestand is niet meer beschikbaar in Vellum Bridge." } }
+      }
+    },
+    "bridge.error.http_status": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "HTTP %lld" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "HTTP %lld" } }
+      }
+    },
+    "bridge.error.http_status_detail": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Vellum Bridge error (HTTP %1$lld): %2$@" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Vellum Bridge-fout (HTTP %1$lld): %2$@" } }
+      }
+    },
+    "bridge.error.invalid_3d_response": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Invalid 3D stream response" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Ongeldig antwoord bij het importeren van 3D-model" } }
+      }
+    },
+    "bridge.error.invalid_filename": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Invalid file name." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Ongeldige bestandsnaam." } }
+      }
+    },
+    "bridge.error.invalid_pin": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Invalid pairing PIN. Check the PIN shown in Vellum Bridge." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Ongeldige koppelcode. Controleer de pincode in Vellum Bridge." } }
+      }
+    },
+    "bridge.error.invalid_status": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Invalid status payload" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Ongeldige statusgegevens ontvangen" } }
+      }
+    },
+    "bridge.error.invalid_url": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Invalid Vellum Bridge URL" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Ongeldig Vellum Bridge-adres" } }
+      }
+    },
+    "bridge.error.pin_save_fallback": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Could not securely save the Vellum Bridge PIN to Keychain." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Kon de Vellum Bridge-pincode niet veilig opslaan in de Sleutelhanger." } }
+      }
+    },
+    "bridge.error.too_many_pin_attempts": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Too many failed PIN attempts. Wait a moment and try again." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Te veel mislukte pincodepogingen. Wacht even en probeer het opnieuw." } }
+      }
+    },
+    "bridge.error.unknown_endpoint": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This Vellum Bridge version does not support that action." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Deze versie van Vellum Bridge ondersteunt deze actie niet." } }
+      }
+    },
+    "bridge.error.url_credentials": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Vellum Bridge URL must not contain embedded credentials" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Het Vellum Bridge-adres mag geen ingesloten inloggegevens bevatten" } }
+      }
+    },
+    "bridge.import_live_3d": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Import live 3D from Archicad" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Live 3D importeren uit Archicad" } }
+      }
+    },
+    "bridge.info.indd_configured": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Configured InDesign previews" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "InDesign-voorvertoning ingesteld" } }
+      }
+    },
+    "bridge.manual_ip_pin": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Manual IP / PIN" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Handmatig IP / pincode" } }
+      }
+    },
+    "bridge.name": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Vellum Bridge" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Vellum Bridge" } }
+      }
+    },
+    "bridge.offline_saved_hint": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Imported files stay saved on your iPad and work without an internet connection." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Geïmporteerde bestanden blijven op je iPad bewaard en werken zonder internetverbinding." } }
+      }
+    },
+    "bridge.pin_placeholder": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "PIN (optional)" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Pincode (optioneel)" } }
+      }
+    },
+    "bridge.scan_wifi": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Scan Wi-Fi" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Scan wifi" } }
+      }
+    },
+    "bridge.scanning_wifi": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Scanning Wi-Fi…" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Zoeken op wifi…" } }
+      }
+    },
+    "bridge.sync_folder_count": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": { "stringUnit": { "state": "translated", "value": "Sync Folder (%lld file)" } },
+              "other": { "stringUnit": { "state": "translated", "value": "Sync Folder (%lld files)" } }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": { "stringUnit": { "state": "translated", "value": "Sync-map (%lld bestand)" } },
+              "other": { "stringUnit": { "state": "translated", "value": "Sync-map (%lld bestanden)" } }
+            }
+          }
+        }
+      }
+    },
+    "common.clear": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Clear" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Wissen" } }
+      }
+    },
+    "common.delete": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Delete" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Verwijderen" } }
+      }
+    },
+    "common.done": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Done" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Gereed" } }
+      }
+    },
+    "common.ok": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "OK" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "OK" } }
+      }
+    },
+    "common.pin": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Pin" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Vastzetten" } }
+      }
+    },
+    "common.settings": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Settings" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Instellingen" } }
+      }
+    },
+    "common.theme": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Theme" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Thema" } }
+      }
+    },
+    "common.unpin": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Unpin" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Losmaken" } }
+      }
+    },
+    "file.size_kb_offline": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%lld KB · Offline" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "%lld KB · Offline" } }
+      }
+    },
+    "home.all_files": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "All Files" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Alle bestanden" } }
+      }
+    },
+    "home.empty_subtitle": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Open PDF, AI, PSD, InDesign, SVG, TIFF, or 3D files (.obj, .dae, .stl, .usdz), or import a live Archicad model over Wi-Fi." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Open PDF-, AI-, PSD-, InDesign-, SVG-, TIFF- of 3D-bestanden (.obj, .dae, .stl, .usdz), of importeer live een Archicad-model via wifi." } }
+      }
+    },
+    "home.empty_title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Ready to review offline" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Klaar voor offline review" } }
+      }
+    },
+    "home.import_error_title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Import Error" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Importfout" } }
+      }
+    },
+    "home.pinned": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Pinned" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Vastgezet" } }
+      }
+    },
+    "home.recent": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Recent" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Recent" } }
+      }
+    },
+    "home.search_hint": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Search files…" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Zoek op bestandsnaam…" } }
+      }
+    },
+    "idml.no_story_frames": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No readable text found in this file." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Geen leesbare tekst gevonden in dit bestand." } }
+      }
+    },
+    "indd.all_pages_loaded": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "All %lld embedded pages loaded." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Alle %lld ingesloten pagina's geladen." } }
+      }
+    },
+    "indd.no_embedded_preview": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No embedded preview found in file. Export as PDF for full vector quality." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Geen ingesloten voorvertoning gevonden. Exporteer als PDF voor volledige weergave." } }
+      }
+    },
+    "indd.partial_pages_loaded": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Showing %1$lld of %2$lld pages. Set InDesign File Handling → Preview to All Pages, or export PDF." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Toont %1$lld van %2$lld pagina's. Zet in InDesign Voorvertoning op Alle pagina's of exporteer als PDF." } }
+      }
+    },
+    "indd.preview_banner": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "InDesign preview (%@). Export as PDF for vector zoom." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "InDesign-voorvertoning (%@). Exporteer als PDF voor vectorzoom." } }
+      }
+    },
+    "keychain.error.encoding": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Could not encode secret for Keychain storage." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Kon de beveiligde waarde niet coderen voor de Sleutelhanger." } }
+      }
+    },
+    "keychain.error.os_status": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Keychain operation failed (OSStatus %lld)." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Sleutelhangertaak mislukt (OSStatus %lld)." } }
+      }
+    },
+    "keychain.error.rollback_delete_failed": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Keychain verification failed (%1$@), and deleting the newly created Bridge PIN entry also failed (%2$@)." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Controle in de Sleutelhanger mislukt (%1$@), en het verwijderen van de nieuwe Bridge-pincode mislukte ook (%2$@)." } }
+      }
+    },
+    "keychain.error.rollback_restore_failed": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Keychain verification failed (%1$@), and restoring the previous Bridge PIN also failed (%2$@)." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Controle in de Sleutelhanger mislukt (%1$@), en het herstellen van de vorige Bridge-pincode mislukte ook (%2$@)." } }
+      }
+    },
+    "keychain.error.unexpected_data": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Keychain returned unexpected secret data." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "De Sleutelhanger gaf onverwachte gegevens terug." } }
+      }
+    },
+    "keychain.error.verification_failed": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Keychain verification failed after saving the Bridge PIN." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Controle in de Sleutelhanger mislukt na het opslaan van de Bridge-pincode." } }
+      }
+    },
+    "nav.back": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Back" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Terug" } }
+      }
+    },
+    "settings.dark_studio": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Dark Studio" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Donkere Studio" } }
+      }
+    },
+    "settings.language": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Language" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Taal" } }
+      }
+    },
+    "settings.light_studio": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Light Studio" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Lichte Studio" } }
+      }
+    },
+    "settings.pencil_only": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Apple Pencil only for drawing" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Alleen Apple Pencil voor tekenen" } }
+      }
+    },
+    "svg.error.dtd_forbidden": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "SVG DTD and entity declarations are not permitted." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "SVG DTD- en entiteitsdeclaraties zijn niet toegestaan." } }
+      }
+    },
+    "svg.error.empty": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "SVG file is empty." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Het SVG-bestand is leeg." } }
+      }
+    },
+    "svg.error.invalid_root": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "File root element is not <svg>." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Het hoofdelement van het bestand is geen <svg>." } }
+      }
+    },
+    "svg.error.invalid_utf8_cdata": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Invalid UTF-8 in CDATA" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Ongeldige UTF-8 in CDATA" } }
+      }
+    },
+    "svg.error.malformed_xml": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Malformed SVG XML (%@)." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Ongeldige SVG-XML (%@)." } }
+      }
+    },
+    "svg.error.parse_failed": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "parse failed" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "parsen mislukt" } }
+      }
+    },
+    "svg.error.read_failed": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Could not read SVG file." } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Kon SVG-bestand niet lezen." } }
+      }
+    },
+    "svg.error.unsafe_display": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This SVG file could not be displayed safely: %@" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Dit SVG-bestand kon niet veilig worden weergegeven: %@" } }
+      }
+    },
+    "viewer.camera.front": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Front" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Voor" } }
+      }
+    },
+    "viewer.camera.iso": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Iso" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Iso" } }
+      }
+    },
+    "viewer.camera.side": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Side" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Zij" } }
+      }
+    },
+    "viewer.camera.top": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Top" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Boven" } }
+      }
+    },
+    "viewer.clay": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Clay" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Klei" } }
+      }
+    },
+    "viewer.element_numbered": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Element %lld" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Onderdeel %lld" } }
+      }
+    },
+    "viewer.grid": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Grid" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Raster" } }
+      }
+    },
+    "viewer.hide_all": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Hide All" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Alles verbergen" } }
+      }
+    },
+    "viewer.markup": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Markup" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Aantekeningen" } }
+      }
+    },
+    "viewer.ortho_short": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Ortho" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Ortho" } }
+      }
+    },
+    "viewer.parts": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Parts" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Onderdelen" } }
+      }
+    },
+    "viewer.parts_count": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Parts (%lld)" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Onderdelen (%lld)" } }
+      }
+    },
+    "viewer.persp_short": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Persp" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Persp" } }
+      }
+    },
+    "viewer.render_picker": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Render" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Weergave" } }
+      }
+    },
+    "viewer.shaded": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Shaded" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Schaduw" } }
+      }
+    },
+    "viewer.show_all": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Show All" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Alles tonen" } }
+      }
+    },
+    "viewer.undo": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Undo" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Ongedaan maken" } }
+      }
+    },
+    "viewer.wireframe": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Wire" } },
+        "nl": { "stringUnit": { "state": "translated", "value": "Draad" } }
+      }
+    }
+  }
+}

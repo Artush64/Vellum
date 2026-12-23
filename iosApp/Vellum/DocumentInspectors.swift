@@ -68,15 +68,13 @@ struct RasterOrSvgViewer: View {
                 svgError = nil
                 svgContent = nil
                 guard let text = try? String(contentsOf: url, encoding: .utf8) else {
-                    svgError = store.language == .nl ? "Kon SVG-bestand niet lezen." : "Could not read SVG file."
+                    svgError = store.strings.svgReadFailed
                     return
                 }
                 do {
                     svgContent = try SvgSecurity.wrapSanitizedHtml(text)
                 } catch {
-                    svgError = store.language == .nl
-                        ? "Dit SVG-bestand kon niet veilig worden weergegeven: \(error.localizedDescription)"
-                        : "This SVG file could not be displayed safely: \(error.localizedDescription)"
+                    svgError = store.strings.svgUnsafeDisplay(error.localizedDescription)
                 }
             } else if let data = try? Data(contentsOf: url) {
                 uiImage = UIImage(data: data)
@@ -94,13 +92,13 @@ enum SvgSecurityError: Error, LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .emptyInput:
-            return "SVG file is empty."
+            return L10n.string("svg.error.empty")
         case .dtdOrEntityForbidden:
-            return "SVG DTD and entity declarations are not permitted."
+            return L10n.string("svg.error.dtd_forbidden")
         case .invalidRootElement:
-            return "File root element is not <svg>."
+            return L10n.string("svg.error.invalid_root")
         case .malformedXml(let msg):
-            return "Malformed SVG XML (\(msg))."
+            return L10n.format("svg.error.malformed_xml", msg)
         }
     }
 }
@@ -159,7 +157,7 @@ enum SvgSecurity {
             throw err
         }
         if !ok {
-            let reason = parser.parserError?.localizedDescription ?? "parse failed"
+            let reason = parser.parserError?.localizedDescription ?? L10n.string("svg.error.parse_failed")
             throw SvgSecurityError.malformedXml(reason)
         }
         guard sanitizer.sawSvgRoot else {
@@ -358,7 +356,7 @@ private final class SvgAllowlistParser: NSObject, XMLParserDelegate {
         guard skippedDepth == 0 else { return }
         guard elementStack.last == "style" else { return }
         guard let text = String(data: CDATABlock, encoding: .utf8) else {
-            fatalError = .malformedXml("Invalid UTF-8 in CDATA")
+            fatalError = .malformedXml(L10n.string("svg.error.invalid_utf8_cdata"))
             parser.abortParsing()
             return
         }
@@ -540,7 +538,7 @@ struct InddPreviewInspector: View {
                                                     .stroke(selectedPage == idx ? p.accent : p.hairline, lineWidth: selectedPage == idx ? 2.5 : 1)
                                             )
                                     }
-                                    .accessibilityLabel("Page \(idx + 1)")
+                                    .accessibilityLabel(store.strings.pageNumber(idx + 1))
                                 }
                             }
                             .padding(.horizontal, 16)
@@ -552,7 +550,7 @@ struct InddPreviewInspector: View {
                         .padding(.horizontal, 16)
                         .padding(.bottom, 16)
                 } else {
-                    Text(store.language == .nl ? "Geen ingesloten voorvertoning gevonden. Exporteer als PDF voor volledige weergave." : "No embedded preview found in file. Export as PDF for full vector quality.")
+                    Text(store.strings.inddNoEmbeddedPreview)
                         .foregroundColor(p.textSecondary)
                         .padding(32)
                 }
@@ -567,18 +565,13 @@ struct InddPreviewInspector: View {
     private func previewBanner(p: DvPalette) -> some View {
         let total = pageCountMeta ?? previews.count
         let msg: String = {
+            let s = store.strings
             if previews.count >= total && previews.count > 1 {
-                return store.language == .nl
-                    ? "Alle \(previews.count) ingesloten pagina's geladen."
-                    : "All \(previews.count) embedded pages loaded."
+                return s.inddAllPagesLoaded(previews.count)
             } else if total > previews.count {
-                return store.language == .nl
-                    ? "Toont \(previews.count) van \(total) pagina's. Zet in InDesign Voorvertoning op Alle pagina's of exporteer als PDF."
-                    : "Showing \(previews.count) of \(total) pages. Set InDesign File Handling → Preview to All Pages, or export PDF."
+                return s.inddPartialPagesLoaded(previews.count, total)
             } else {
-                return store.language == .nl
-                    ? "InDesign-voorvertoning (\(creatorTool.isEmpty ? "INDD" : creatorTool)). Exporteer als PDF voor vectorzoom."
-                    : "InDesign preview (\(creatorTool.isEmpty ? "INDD" : creatorTool)). Export as PDF for vector zoom."
+                return s.inddPreviewBanner(creatorTool.isEmpty ? "INDD" : creatorTool)
             }
         }()
         HStack(spacing: 10) {
@@ -641,7 +634,7 @@ struct IdmlTextViewer: View {
     var body: some View {
         let p = store.palette
         ScrollView {
-            Text(extractedText.isEmpty ? "No readable XML story frames extracted." : extractedText)
+            Text(extractedText.isEmpty ? store.strings.idmlNoStoryFrames : extractedText)
                 .font(.body)
                 .foregroundColor(p.text)
                 .frame(maxWidth: .infinity, alignment: .leading)

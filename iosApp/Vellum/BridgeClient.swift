@@ -165,17 +165,17 @@ enum BridgeClient {
     static func validateBridgeURL(_ raw: String) throws -> URL {
         let normalized = normalizeBaseUrl(raw)
         guard !normalized.isEmpty, let url = URL(string: normalized), let scheme = url.scheme?.lowercased() else {
-            throw NSError(domain: "VellumBridge", code: 400, userInfo: [NSLocalizedDescriptionKey: "Invalid Bridge URL"])
+            throw NSError(domain: "VellumBridge", code: 400, userInfo: [NSLocalizedDescriptionKey: L10n.string("bridge.error.invalid_url")])
         }
         guard url.user == nil && url.password == nil else {
-            throw NSError(domain: "VellumBridge", code: 400, userInfo: [NSLocalizedDescriptionKey: "Bridge URL must not contain embedded credentials"])
+            throw NSError(domain: "VellumBridge", code: 400, userInfo: [NSLocalizedDescriptionKey: L10n.string("bridge.error.url_credentials")])
         }
         let host = url.host ?? ""
         guard scheme == "https" || (scheme == "http" && isAllowedLocalHost(host, allowLoopback: true)) else {
             throw NSError(
                 domain: "VellumBridge",
                 code: 403,
-                userInfo: [NSLocalizedDescriptionKey: "Cleartext HTTP is only allowed for local LAN Vellum Bridge hosts"]
+                userInfo: [NSLocalizedDescriptionKey: L10n.string("bridge.error.cleartext_lan_only")]
             )
         }
         return url
@@ -237,7 +237,7 @@ enum BridgeClient {
         let data = try await request(baseUrl: baseUrl, path: "/api/status", method: "GET", pin: pin)
         guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               (obj["ok"] as? Bool) == true else {
-            throw NSError(domain: "VellumBridge", code: 1, userInfo: [NSLocalizedDescriptionKey: "Invalid status payload"])
+            throw NSError(domain: "VellumBridge", code: 1, userInfo: [NSLocalizedDescriptionKey: L10n.string("bridge.error.invalid_status")])
         }
         let host = obj["host"] as? String ?? ""
         let port = (obj["port"] as? NSNumber)?.intValue ?? 8765
@@ -277,7 +277,7 @@ enum BridgeClient {
         let data = try await request(baseUrl: baseUrl, path: "/api/archicad/pull3d", method: "POST", pin: pin, body: Data("{}".utf8), timeout: 60)
         guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let fileName = obj["fileName"] as? String else {
-            throw NSError(domain: "VellumBridge", code: 2, userInfo: [NSLocalizedDescriptionKey: "Invalid 3D stream response"])
+            throw NSError(domain: "VellumBridge", code: 2, userInfo: [NSLocalizedDescriptionKey: L10n.string("bridge.error.invalid_3d_response")])
         }
         return BridgePull3DResult(
             fileName: fileName,
@@ -289,9 +289,42 @@ enum BridgeClient {
     }
 
     static func configureIndesignPreviews(baseUrl: String, pin: String) async throws -> String {
-        let data = try await request(baseUrl: baseUrl, path: "/api/indesign/optimize", method: "POST", pin: pin, body: Data("{}".utf8))
-        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        return (obj?["message"] as? String) ?? "Configured InDesign previews"
+        _ = try await request(baseUrl: baseUrl, path: "/api/indesign/optimize", method: "POST", pin: pin, body: Data("{}".utf8))
+        return L10n.string("bridge.info.indd_configured")
+    }
+
+    static func formatHttpError(statusCode: Int, errorCode: String? = nil, serverMessage: String?) -> String {
+        let normalizedCode = errorCode?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        switch normalizedCode {
+        case "invalid_pin":
+            return L10n.string("bridge.error.invalid_pin")
+        case "too_many_pin_attempts":
+            return L10n.string("bridge.error.too_many_pin_attempts")
+        case "invalid_filename":
+            return L10n.string("bridge.error.invalid_filename")
+        case "file_not_found":
+            return L10n.string("bridge.error.file_not_found")
+        case "unknown_endpoint":
+            return L10n.string("bridge.error.unknown_endpoint")
+        case "cross_origin_blocked":
+            return L10n.string("bridge.error.cross_origin_blocked")
+        default:
+            break
+        }
+        // Backwards-compatible fallback for older Vellum Bridge servers without `errorCode`.
+        switch statusCode {
+        case 401:
+            return L10n.string("bridge.error.invalid_pin")
+        case 429:
+            return L10n.string("bridge.error.too_many_pin_attempts")
+        default:
+            break
+        }
+        let trimmed = serverMessage?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !trimmed.isEmpty {
+            return L10n.format("bridge.error.http_status_detail", statusCode, trimmed)
+        }
+        return L10n.format("bridge.error.http_status", statusCode)
     }
 
     static func downloadFile(baseUrl: String, pin: String, fileName: String) async throws -> Data {
@@ -309,7 +342,7 @@ enum BridgeClient {
     ) async throws -> Data {
         let rootUrl = try validateBridgeURL(baseUrl)
         guard let url = URL(string: "\(rootUrl.absoluteString)\(path)") else {
-            throw NSError(domain: "VellumBridge", code: 400, userInfo: [NSLocalizedDescriptionKey: "Invalid Bridge URL"])
+            throw NSError(domain: "VellumBridge", code: 400, userInfo: [NSLocalizedDescriptionKey: L10n.string("bridge.error.invalid_url")])
         }
         var req = URLRequest(url: url, timeoutInterval: timeout)
         req.httpMethod = method
@@ -324,7 +357,9 @@ enum BridgeClient {
         let (data, resp) = try await nonRedirectingSession.data(for: req)
         if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             let errObj = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
-            let msg = (errObj?["error"] as? String) ?? (errObj?["message"] as? String) ?? "HTTP \(http.statusCode)"
+            let errorCode = errObj?["errorCode"] as? String
+            let serverMsg = (errObj?["error"] as? String) ?? (errObj?["message"] as? String)
+            let msg = formatHttpError(statusCode: http.statusCode, errorCode: errorCode, serverMessage: serverMsg)
             throw NSError(domain: "VellumBridge", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: msg])
         }
         return data

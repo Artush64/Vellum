@@ -1,4 +1,4 @@
-# Vellum Bridge — Zero-Setup Archicad Live 3D & Offline Sync
+# Vellum Bridge — Simple Wi-Fi Setup for Archicad Live 3D & Offline Sync
 
 Vellum runs **100% offline** on Android tablets and supports `.dae`, `.obj`, `.glb`, `.stl`, `.ai`, `.pdf`, `.psd`, `.indd`, `.idml`, `.svg`, and `.tiff`.
 
@@ -18,15 +18,15 @@ With **Vellum Bridge**, you can stream the active 3D model straight from Archica
 
 ### 3. Connect & Pull Live 3D on Your Tablet
 1. Keep your computer and tablet on the same Wi-Fi network.
-2. Open **Desktop Bridge** in Vellum — your computer appears automatically on the Wi-Fi list.
-3. Tap your computer to connect, then tap **Pull Live 3D**.
+2. Open **Vellum Bridge** (**Connect to computer**) in Vellum — your computer appears automatically on the Wi-Fi list.
+3. Tap your computer to connect, then tap **Import live 3D from Archicad**.
    - Your Archicad model opens immediately in interactive 3D (grouped by architectural element type) and stays saved on the tablet for **100% offline** access later.
 
 ---
 
 ## Optional Tools
 
-### Offline Archicad Export (Zero Companion / Zero Add-On)
+### Offline Archicad Export (Without Vellum Bridge or Add-On)
 If you are away from your desk or prefer a static file:
 1. Open the **3D Window** in Archicad.
 2. Go to **File → Save As…** and choose **COLLADA (`.dae`)** or **Wavefront (`.obj`)**.
@@ -34,14 +34,14 @@ If you are away from your desk or prefer a static file:
 
 ### Full-Document InDesign Previews (`.indd`)
 By default, Adobe InDesign only embeds thumbnails for a small subset of pages inside `.indd` files.
-- Tap **Configure InDesign Previews** inside Vellum's **Live Sync** dialog (or on the desktop dashboard) to install Vellum's official InDesign Startup Script (`ALL_PAGES`, `1024 px`). Then re-save (`Ctrl+S`) in InDesign—or export a PDF for full vector resolution.
+- Tap **Configure InDesign Previews** inside Vellum's **Vellum Bridge** dialog (or on the desktop dashboard) to install Vellum's official InDesign Startup Script (`ALL_PAGES`, `1024 px`). Then re-save (`Ctrl+S`) in InDesign—or export a PDF for full vector resolution.
 
 ---
 
-## Nederlands — Snelstart (Zero-Setup Archicad Live 3D)
+## Nederlands — Snelstart (Eenvoudige Wi-Fi-instelling voor Archicad Live 3D)
 
 1. **Start Vellum Bridge:** Dubbelklik op **`Start_Vellum_Bridge.bat`** (of `VellumBridge.exe`). Wi-Fi Auto-Discovery start direct.
 2. **Tapir Add-On (alleen voor 1-tik Live 3D):** Klik op het dashboard op **Install Tapir** (download/installeert automatisch `TapirInstaller_Win.exe`) en herstart Archicad eenmalig. Geen Publicatiesets of Organizer nodig.
-3. **Live 3D ophalen op je tablet:** Open **Desktop Bridge** in Vellum → tik op je gedetecteerde computer → tik op **Live 3D ophalen**. Het model opent direct en blijft **volledig offline** bewaard op je tablet.
+3. **Live 3D importeren uit Archicad op je tablet:** Open **Vellum Bridge** (**Verbind met computer**) in Vellum → tik op je gedetecteerde computer → tik op **Live 3D importeren uit Archicad**. Het model opent direct en blijft **volledig offline** bewaard op je tablet.
 4. **Handmatige offline export (zonder plugin):** Kies in Archicad **Bestand → Opslaan als… → COLLADA (`.dae`)** of **Wavefront (`.obj`)** en open direct op je tablet.
-5. **Volledige InDesign-voorvertoning:** Klik in *Live Sync* op **InDesign-voorvertoning instellen** en druk in InDesign op `Ctrl+S` (of exporteer als PDF voor haarscherpe vectoren).
+5. **Volledige InDesign-voorvertoning:** Klik in *Vellum Bridge* op **InDesign-voorvertoning instellen** en druk in InDesign op `Ctrl+S` (of exporteer als PDF voor haarscherpe vectoren).

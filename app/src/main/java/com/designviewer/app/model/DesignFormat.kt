@@ -14,6 +14,7 @@ enum class DesignFormat(
     IDML("idml", "IDML", "InDesign Markup Language Package"),
     SVG("svg", "SVG", "Scalable Vector Graphics"),
     TIFF("tiff", "TIFF", "Tagged Image File Format"),
+    JPEG("jpg", "JPG", "JPEG Image"),
     ARCHICAD_3D("obj", "3D", "Archicad / 3D Model");
 
     companion object {
@@ -28,13 +29,23 @@ enum class DesignFormat(
             if (fileName.isNullOrBlank()) return null
             return when (val lower = fileName.substringAfterLast('.', "").lowercase()) {
                 "tif", "tiff" -> TIFF
+                "jpg", "jpeg" -> JPEG
                 "obj", "stl", "glb", "dae", "pln", "pla" -> ARCHICAD_3D
                 else -> entries.firstOrNull { it.extension == lower }
             }
         }
 
+        fun hasJpegSignature(headerBytes: ByteArray): Boolean =
+            headerBytes.size >= 3 &&
+                headerBytes[0] == 0xFF.toByte() &&
+                headerBytes[1] == 0xD8.toByte() &&
+                headerBytes[2] == 0xFF.toByte()
+
         fun fromFileNameOrBytes(fileName: String?, headerBytes: ByteArray): DesignFormat? {
             fromExtension(fileName)?.let { return it }
+            if (hasJpegSignature(headerBytes)) {
+                return JPEG
+            }
             if (headerBytes.size >= 4) {
                 // 8BPS -> PSD
                 if (headerBytes[0] == '8'.code.toByte() &&

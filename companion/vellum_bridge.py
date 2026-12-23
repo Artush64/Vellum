@@ -1076,8 +1076,9 @@ def make_handler(state: BridgeState):
 
             if not self._authorized():
                 code = HTTPStatus.TOO_MANY_REQUESTS if self._is_rate_limited() else HTTPStatus.UNAUTHORIZED
+                error_code = "too_many_pin_attempts" if code == HTTPStatus.TOO_MANY_REQUESTS else "invalid_pin"
                 msg = "Too many failed PIN attempts" if code == HTTPStatus.TOO_MANY_REQUESTS else "Invalid pairing PIN"
-                self._send_json(code, {"ok": False, "error": msg})
+                self._send_json(code, {"ok": False, "error": msg, "errorCode": error_code})
                 return
 
             if path == "/api/status":
@@ -1103,11 +1104,17 @@ def make_handler(state: BridgeState):
             if path.startswith("/api/download/"):
                 rel = urllib.parse.unquote(path[len("/api/download/"):]).strip("/")
                 if not rel or "/" in rel or "\\" in rel or ".." in rel:
-                    self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid filename"})
+                    self._send_json(
+                        HTTPStatus.BAD_REQUEST,
+                        {"ok": False, "error": "Invalid filename", "errorCode": "invalid_filename"},
+                    )
                     return
                 target = (state.watch_dir / rel).resolve()
                 if target.parent != state.watch_dir or not target.is_file():
-                    self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "File not found"})
+                    self._send_json(
+                        HTTPStatus.NOT_FOUND,
+                        {"ok": False, "error": "File not found", "errorCode": "file_not_found"},
+                    )
                     return
                 mime, _ = mimetypes.guess_type(str(target))
                 size = target.stat().st_size
@@ -1125,20 +1132,27 @@ def make_handler(state: BridgeState):
                         self.wfile.write(chunk)
                 return
 
-            self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Unknown endpoint"})
+            self._send_json(
+                HTTPStatus.NOT_FOUND,
+                {"ok": False, "error": "Unknown endpoint", "errorCode": "unknown_endpoint"},
+            )
 
         def do_POST(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
 
             if not self._is_allowed_origin():
-                self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "Cross-origin POST blocked"})
+                self._send_json(
+                    HTTPStatus.FORBIDDEN,
+                    {"ok": False, "error": "Cross-origin POST blocked", "errorCode": "cross_origin_blocked"},
+                )
                 return
 
             if not (self._is_local_csrf_authorized() or self._authorized()):
                 code = HTTPStatus.TOO_MANY_REQUESTS if self._is_rate_limited() else HTTPStatus.UNAUTHORIZED
+                error_code = "too_many_pin_attempts" if code == HTTPStatus.TOO_MANY_REQUESTS else "invalid_pin"
                 msg = "Too many failed PIN attempts" if code == HTTPStatus.TOO_MANY_REQUESTS else "Invalid pairing PIN"
-                self._send_json(code, {"ok": False, "error": msg})
+                self._send_json(code, {"ok": False, "error": msg, "errorCode": error_code})
                 return
 
             body = self._read_json_body()
@@ -1195,7 +1209,10 @@ def make_handler(state: BridgeState):
                 self._send_json(HTTPStatus.OK, {"ok": True})
                 return
 
-            self._send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Unknown endpoint"})
+            self._send_json(
+                HTTPStatus.NOT_FOUND,
+                {"ok": False, "error": "Unknown endpoint", "errorCode": "unknown_endpoint"},
+            )
 
     return Handler
 

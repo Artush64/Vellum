@@ -99,6 +99,15 @@ enum CameraPreset3D: String, CaseIterable {
     case top = "Top"
     case front = "Front"
     case side = "Side"
+
+    func localizedTitle(_ s: VellumStrings) -> String {
+        switch self {
+        case .iso: return s.cameraIso
+        case .top: return s.cameraTop
+        case .front: return s.cameraFront
+        case .side: return s.cameraSide
+        }
+    }
 }
 
 enum RenderMode3D: String, CaseIterable {
@@ -111,7 +120,11 @@ enum RenderMode3D: String, CaseIterable {
 final class OfflineLibraryStore: ObservableObject {
     @Published var files: [LocalDesignFile] = []
     @Published var themeMode: StudioThemeMode = .dark
-    @Published var language: VellumLanguage = .en
+    @Published var language: VellumLanguage = L10n.detectSystemLanguage() {
+        didSet {
+            L10n.currentLanguage = language
+        }
+    }
     @Published var pencilOnlyDrawing: Bool = true
     @Published var savedBridgeHost: String = ""
     @Published var savedBridgePin: String = ""
@@ -129,6 +142,10 @@ final class OfflineLibraryStore: ObservableObject {
 
     var strings: VellumStrings {
         VellumStrings(language: language)
+    }
+
+    var locale: Locale {
+        Locale(identifier: language.rawValue)
     }
 
     var offlineDirectory: URL {
@@ -278,6 +295,7 @@ final class OfflineLibraryStore: ObservableObject {
             if let p = dict["pencilOnly"] { pencilOnlyDrawing = (p != "0") }
             savedBridgeHost = dict["bridgeHost"] ?? ""
         }
+        L10n.currentLanguage = language
 
         let legacyPin = legacyDict?["bridgePin"] ?? ""
         do {

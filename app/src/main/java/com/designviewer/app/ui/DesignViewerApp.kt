@@ -661,7 +661,7 @@ private fun DesignViewerContent(
                     )
                 }
 
-                is LoadedDesignDocument.Svg, is LoadedDesignDocument.Tiff -> {
+                is LoadedDesignDocument.Svg, is LoadedDesignDocument.Tiff, is LoadedDesignDocument.Jpeg -> {
                     SimpleImageViewerPane(
                         document = targetDoc,
                         renderedBitmap = state.simpleImageBitmap,

@@ -48,6 +48,7 @@ fun formatFromName(formatName: String): DesignFormat {
         "IDML" -> DesignFormat.IDML
         "SVG" -> DesignFormat.SVG
         "TIFF", "TIF" -> DesignFormat.TIFF
+        "JPG", "JPEG" -> DesignFormat.JPEG
         "3D", "OBJ", "STL", "GLB", "DAE", "PLN", "PLA", "ARCHICAD" -> DesignFormat.ARCHICAD_3D
         else -> DesignFormat.PDF
     }
@@ -61,6 +62,7 @@ fun shortFormatCode(format: DesignFormat): String = when (format) {
     DesignFormat.IDML -> "IDML"
     DesignFormat.SVG -> "SVG"
     DesignFormat.TIFF -> "TIF"
+    DesignFormat.JPEG -> "JPG"
     DesignFormat.ARCHICAD_3D -> "3D"
 }
 
@@ -385,7 +387,7 @@ private fun DrawScope.drawFormatEmblem(
             drawCircle(tint, radius = nodeR * 0.75f, center = Offset(x + s * 0.16f, y + s * 0.24f), style = stroke)
         }
 
-        DesignFormat.TIFF -> {
+        DesignFormat.TIFF, DesignFormat.JPEG -> {
             // Framed raster image mountain + sun
             drawRoundRect(
                 color = tint,

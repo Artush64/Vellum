@@ -343,17 +343,11 @@ object ScaleDetector {
         }
 
         val altCandidate = detectAlternatingBar(luma, width, height)
-        if (altCandidate != null && altCandidate.score >= 0.55f) {
-            return candidateToDetected(altCandidate, width, height)
-        }
-
         val tickCandidate = detectTickedBar(luma, width, height)
-        val winner = when {
-            altCandidate != null && tickCandidate != null ->
-                if (altCandidate.score >= tickCandidate.score) altCandidate else tickCandidate
-            altCandidate != null -> altCandidate
-            else -> tickCandidate
-        } ?: return null
+        val steppedCandidate = detectSteppedTwoSegmentBar(luma, width, height)
+        val winner = listOfNotNull(altCandidate, tickCandidate, steppedCandidate)
+            .maxByOrNull { it.score }
+            ?: return null
 
         return candidateToDetected(winner, width, height)
     }
@@ -656,6 +650,174 @@ object ScaleDetector {
                             if (best == null || cand.score > best.score) best = cand
                         }
                     }
+                }
+            }
+        }
+        return best
+    }
+
+    /**
+     * Pass 3: Detects isolated 2-segment stepped architectural scale bars in top/bottom margins:
+     * a solid dark bar adjacent to a matching-length thin horizontal baseline (e.g. `0 — 5 ■■ 10`
+     * or reversed `0 ■■ 5 — 10`).
+     */
+    private fun detectSteppedTwoSegmentBar(luma: ByteArray, w: Int, h: Int): CandidateBar? {
+        val minSegW = max(18, (w * 0.015f).toInt())
+        val maxSegW = (w * 0.18f).toInt()
+        val maxBarH = max(18, (h * 0.025f).toInt())
+        val yRanges = listOf(
+            ((h * 0.72f).toInt()..(h - 4)),
+            (4..(h * 0.22f).toInt())
+        )
+
+        var best: CandidateBar? = null
+
+        fun rowDarkRatio(y: Int, x0: Int, x1: Int, threshold: Int): Float {
+            if (y !in 0 until h || x1 <= x0) return 0f
+            val off = y * w
+            var dark = 0
+            for (x in x0 until x1) {
+                if ((luma[off + x].toInt() and 0xFF) < threshold) dark++
+            }
+            return dark.toFloat() / (x1 - x0).toFloat()
+        }
+
+        fun rowAvgLuma(y: Int, x0: Int, x1: Int): Float {
+            if (y !in 0 until h || x1 <= x0) return 255f
+            val off = y * w
+            var sum = 0L
+            for (x in x0 until x1) {
+                sum += luma[off + x].toInt() and 0xFF
+            }
+            return sum.toFloat() / (x1 - x0).toFloat()
+        }
+
+        fun measureThinLineWidth(
+            startX: Int,
+            dir: Int,
+            bandTop: Int,
+            bandBottom: Int,
+            maxSearchW: Int
+        ): Pair<Int, Int>? {
+            // Find the best horizontal row near the block's top or bottom edge that carries the thin baseline
+            val candidateRows = listOf(bandBottom, bandBottom + 1, bandBottom + 2, bandBottom - 1, bandTop, bandTop - 1, bandTop - 2, bandTop + 1)
+                .filter { it in 2 until (h - 2) }
+                .distinct()
+
+            var bestLen = 0
+            var bestRow = -1
+            for (ry in candidateRows) {
+                val off = ry * w
+                var x = startX
+                var len = 0
+                var misses = 0
+                while (len < maxSearchW && x in 2 until (w - 2)) {
+                    val v = luma[off + x].toInt() and 0xFF
+                    if (v < 185) {
+                        len++
+                        misses = 0
+                    } else if (len > 0 && misses < 1) {
+                        misses++
+                        len++
+                    } else {
+                        break
+                    }
+                    x += dir
+                }
+                if (misses > 0) len -= misses
+                if (len > bestLen) {
+                    bestLen = len
+                    bestRow = ry
+                }
+            }
+            if (bestLen < minSegW || bestRow < 0) return null
+            // Confirm the thin baseline is vertically isolated (not a thick solid fill or hatching)
+            val adjX0 = if (dir > 0) startX else (startX - bestLen + 1).coerceAtLeast(0)
+            val adjX1 = if (dir > 0) (startX + bestLen).coerceAtMost(w) else (startX + 1).coerceAtMost(w)
+            val aboveDark = rowDarkRatio((bestRow - 3).coerceAtLeast(0), adjX0, adjX1, 160)
+            val belowDark = rowDarkRatio((bestRow + 3).coerceAtMost(h - 1), adjX0, adjX1, 160)
+            if (aboveDark > 0.20f || belowDark > 0.20f) return null
+            return bestLen to bestRow
+        }
+
+        for (range in yRanges) {
+            for (y in range) {
+                val off = y * w
+                var x = 4
+                while (x < w - 4) {
+                    if ((luma[off + x].toInt() and 0xFF) >= 105) {
+                        x++
+                        continue
+                    }
+                    val blockLeft = x
+                    while (x < w - 4 && (luma[off + x].toInt() and 0xFF) < 105) x++
+                    val blockRight = x
+                    val segW = blockRight - blockLeft
+                    if (segW !in minSegW..maxSegW) continue
+
+                    // Expand vertically while the solid block remains dense
+                    var topY = y
+                    while (topY > 2 && (y - topY) < maxBarH && rowDarkRatio(topY - 1, blockLeft, blockRight, 130) >= 0.85f) {
+                        topY--
+                    }
+                    var bottomY = y
+                    while (bottomY < h - 3 && (bottomY - y) < maxBarH && rowDarkRatio(bottomY + 1, blockLeft, blockRight, 130) >= 0.85f) {
+                        bottomY++
+                    }
+                    val barH = bottomY - topY + 1
+                    if (barH !in 2..maxBarH) continue
+
+                    // Require clean light margin immediately above and below the solid block
+                    val aboveAvg = rowAvgLuma((topY - 2).coerceAtLeast(0), blockLeft, blockRight)
+                    val belowAvg = rowAvgLuma((bottomY + 2).coerceAtMost(h - 1), blockLeft, blockRight)
+                    if (aboveAvg < 215f || belowAvg < 215f) continue
+
+                    val maxAdjW = (segW * 1.4f).toInt().coerceAtLeast(minSegW + 4)
+                    val leftLine = measureThinLineWidth(blockLeft - 1, -1, topY, bottomY, maxAdjW)
+                    val rightLine = measureThinLineWidth(blockRight, 1, topY, bottomY, maxAdjW)
+
+                    val pair = when {
+                        leftLine != null && (rightLine == null || abs(leftLine.first - segW) <= abs(rightLine.first - segW)) ->
+                            Triple(blockLeft - leftLine.first, blockRight, leftLine)
+                        rightLine != null ->
+                            Triple(blockLeft, blockRight + rightLine.first, rightLine)
+                        else -> null
+                    } ?: continue
+
+                    val (fullLeft, fullRight, lineInfo) = pair
+                    val lineW = lineInfo.first
+                    val lineRow = lineInfo.second
+                    val ratio = lineW.toFloat() / segW.toFloat()
+                    if (ratio !in 0.72f..1.35f) continue
+
+                    // Reject geometry attached to walls/lines at either outer end
+                    val outerTop = min(topY, lineRow)
+                    val outerBottom = max(bottomY, lineRow)
+                    val leftPadX0 = (fullLeft - 8).coerceAtLeast(0)
+                    val leftPadX1 = (fullLeft - 3).coerceAtLeast(leftPadX0)
+                    val rightPadX0 = (fullRight + 3).coerceAtMost(w)
+                    val rightPadX1 = (fullRight + 8).coerceAtMost(w)
+                    var outerClear = true
+                    for (cy in outerTop..outerBottom) {
+                        if (leftPadX1 > leftPadX0 && rowAvgLuma(cy, leftPadX0, leftPadX1) < 200f) outerClear = false
+                        if (rightPadX1 > rightPadX0 && rowAvgLuma(cy, rightPadX0, rightPadX1) < 200f) outerClear = false
+                    }
+                    if (!outerClear) continue
+
+                    val symmetry = (1f - abs(lineW - segW).toFloat() / max(lineW, segW).toFloat()).coerceIn(0f, 1f)
+                    val boost = cornerMarginBoost(fullLeft, fullRight, outerTop, outerBottom, w, h)
+                    val score = 0.55f * symmetry + 0.30f * boost + 0.12f
+                    if (score < 0.58f) continue
+                    val cand = CandidateBar(
+                        leftX = fullLeft.coerceIn(0, w - 1),
+                        rightX = fullRight.coerceIn(0, w - 1),
+                        topY = outerTop.coerceIn(0, h - 1),
+                        bottomY = outerBottom.coerceIn(0, h - 1),
+                        segments = 2,
+                        score = score,
+                        kind = "stepped"
+                    )
+                    if (best == null || cand.score > best.score) best = cand
                 }
             }
         }
