@@ -1,4 +1,4 @@
-# Vellum (DesignViewer) — AI Coding Agent Guide
+# Vellum — AI Coding Agent Guide
 
 This file is the main reference for any AI agent or developer working in this repo. Read it in full before changing code.
 
@@ -13,11 +13,12 @@ It opens and reviews:
 | Format | Extensions | How it is shown |
 |---|---|---|
 | Illustrator / PDF | `.ai`, `.pdf` | PDF stream rendered with `PdfRenderer`, multiple pages/artboards, OCG layer toggling and reordering through PDF patching |
-| Photoshop | `.psd` | Header, merged composite, layer records, our own compositor (visible/dimmed/opacity/order) |
+| Photoshop | `.psd` | Header, merged composite, layer records, own compositor (visible/dimmed/opacity/order) |
 | InDesign | `.indd` | Embedded XMP metadata + JPEG page previews, inspector (fonts, swatches, links) |
 | IDML | `.idml` | In-memory ZIP: spreads, pages, stories, copyable text frames |
 | SVG | `.svg` | Android renderer |
 | TIFF | `.tif`, `.tiff` | Own TIFF decoder |
+| JPEG / JPG | `.jpg`, `.jpeg` | Streaming decode, EXIF orientation, tile-based high-res (Phase 2B) |
 | 3D / Archicad | `.obj`, `.stl`, `.glb`, `.dae`, `.pln`/`.pla` (preview only) | OpenGL ES 2.0 viewer: orbit, section plane, 3D measure, BIM category grouping |
 
 Main features: S Pen sketching (pen, highlighter, line, arrow, eraser, undo/redo), calibrated 2D measuring (line/path/area/count, automatic scale-bar detection), color picker, A/B and revision compare (split/overlay/blink/diff), review pins, quantity register (CSV/PDF/GeoJSON), GIS overlay, layer presets, layer undo/redo, solo mode, drag-and-drop layer reordering, presentation mode, export (PNG/JPG/PDF, share), batch export, version history snapshots, workspace profiles, `.zip` backup/restore, project workspaces, structured **File Info** inspector, and a desktop **Vellum Bridge** for live Archicad 3D streaming.
@@ -54,7 +55,7 @@ Main features: S Pen sketching (pen, highlighter, line, arrow, eraser, undo/redo
 ```powershell
 $env:JAVA_HOME = "$env:LOCALAPPDATA\Programs\jdk-17"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-Set-Location 'C:\Users\artus\.gemini\antigravity\scratch\DesignViewer'
+Set-Location 'C:\Users\artus\.gemini\antigravity\scratch\Vellum'
 .\gradlew.bat testDebugUnitTest assembleDebug assembleRelease bundleRelease --no-daemon
 ```
 
@@ -64,7 +65,7 @@ Set-Location 'C:\Users\artus\.gemini\antigravity\scratch\DesignViewer'
 
 ### Mandatory verification after every change
 
-1. `testDebugUnitTest`: all tests green (currently **82 tests / 20 suites**, 0 failures).
+1. `testDebugUnitTest`: all tests green (currently **119 tests / 26 suites**, 0 failures).
 2. `assembleDebug` + `assembleRelease` + `bundleRelease`: `BUILD SUCCESSFUL` (this includes lintVital + R8).
 3. `!!` scan: `Select-String -Path app\src\main\java\**\*.kt -Pattern '!!' -SimpleMatch` returns 0 matches.
 4. Copy the release artifacts:
@@ -98,8 +99,9 @@ Set-Location 'C:\Users\artus\.gemini\antigravity\scratch\DesignViewer'
 ## 4. Repository layout
 
 ```
-DesignViewer/
+Vellum/
 ├── AGENTS.md                      ← this file
+├── ANTIGRAVITY_SESSION_HANDOVER.md ← detailed session history
 ├── DESIGNVIEWER_COMPLETE_BRIEF.md ← full feature explanation (with screenshots)
 ├── AI_REVIEW_PROMPTS.md           ← review prompts for external AIs
 ├── STORE_RELEASE_GUIDE.md         ← Play Store / App Store release steps
@@ -120,7 +122,7 @@ DesignViewer/
 │                       sample_archicad_house.obj, sample_archicad_pavilion.dae)
 ├── scripts/           (generate_test_samples.py, Export_For_DesignViewer.jsx for InDesign)
 ├── companion/         (Vellum Bridge: vellum_bridge.py, Start_Vellum_Bridge.bat,
-│                       build_windows_exe.bat, README_FOR_FRIENDS.md)
+│                       build_windows_exe.bat, BRIDGE_SETUP.md)
 ├── iosApp/            (SwiftUI iPad port, XcodeGen project.yml)
 ├── .github/workflows/ios-build.yml   (iOS CI build)
 ├── keystore/          (release keystore — never expose)
@@ -132,7 +134,7 @@ DesignViewer/
 
 | File | Role |
 |---|---|
-| `DocumentLoader` | SAF URI → detect the format → call the right parser → `LoadedDesignDocument` |
+| `DocumentLoader` | SAF URI → detect format → call parser → `LoadedDesignDocument` |
 | `AiPdfRenderer` | `PdfRenderer` wrapper, page bitmaps, high-res region tiles, `withBasePdfFile` |
 | `DiskRenderCache` | Disk + LRU render cache (don't touch unnecessarily) |
 | `BitmapConverter`, `SvgAndroidRenderer` | RawImage/SVG → Bitmap |
@@ -150,11 +152,12 @@ DesignViewer/
 | `BackupManager` | Rolling local auto-backup + `.zip` export/restore |
 | `VellumBridgeClient` | LAN client for the desktop bridge (scan, files, pull live 3D) |
 | `ProjectAiCloudClient` | **Deferred** optional BYOK Gemini / OpenAI-compatible client |
+| `JpegImageDecoder` | **Phase 2B**: EXIF + sampled decode + tile decode + session lifecycle |
 
 ### `model/` (pure Kotlin)
 
 - `DesignFormat`: enum plus format detection by extension or magic bytes.
-- `DocumentModels`: `PsdDocument` (with a parallel compositor), `AiDocument`/`AiLayer`/`AiOcpPatchInfo`, `InddDocument`, `IdmlDocument`, `SvgDocument`, `TiffDocument`, and the sealed `LoadedDesignDocument` (`Psd`, `Ai`, `Indd`, `Idml`, `Svg`, `Tiff`, `Model3D`).
+- `DocumentModels`: `PsdDocument` (with a parallel compositor), `AiDocument`/`AiLayer`/`AiOcpPatchInfo`, `InddDocument`, `IdmlDocument`, `SvgDocument`, `TiffDocument`, `JpegDocument`, and the sealed `LoadedDesignDocument` (`Psd`, `Ai`, `Indd`, `Idml`, `Svg`, `Tiff`, `Jpeg`, `Model3D`).
 - `Model3DModels`: `MeshPart`, `Model3DDocument`, render/camera/projection/lighting enums, `Model3DCameraMath`.
 - `Model3DGrouping`: BIM classification (`Arch3DCategory`: walls, slabs, roofs, windows/glass, doors, stairs, structure, site, objects), generic-name detection, color-finish naming, and **consolidation of more than 48 fragmented parts**.
 - `Model3DRaycast`: picking + 3D measuring (`measureBetween`, vertex snap).
@@ -165,6 +168,7 @@ DesignViewer/
 - `LayerHierarchyOps`: nested layer reorder/move logic (shared by AI and PSD, and by the arrows and drag-and-drop).
 - `ProjectIntelligence`: `ProjectIntelligenceBuilder.buildInspectorReport()` produces the **File Info** report (KPIs + sections) for every format, plus a compact LLM context prompt.
 - `ProjectAssistantEngine`: offline rule-based assistant (deferred in the UI).
+- `ImageTransformMath`: **Phase 2B** — 8 EXIF orientations, upright/user-rotated coordinate transforms, crop rect math.
 
 ### `parser/`
 
@@ -176,7 +180,7 @@ DesignViewer/
 - `DesignViewerApp.kt`: root composition. `AnimatedContent` switches between HomeScreen and the viewer pane per format. Hosts the floating chrome (FilePill, ActionPill, ToolRail, ZoomPill, tool bottom bar), all dialogs/sheets, keyboard shortcuts (`anyModalOpen` blocks shortcuts while modals or text input are open), the toast, and the loading overlay.
 - `canvas/`: `FloatingTopChrome` (FilePill with the File Info button, ActionPill), `ToolRail`, `ToolBottomBars` (sketch/measure/pipette/compare/pins bars), `ZoomPillAndMenu`, `KeyboardShortcutHandler` (DeX shortcuts: 1–6 tools, Ctrl+Z, L, G, F, 0, arrows, V, Esc).
 - `components/`: `DvPrimitives` (design system: `DvFloatingSurface`, `DvIconButton`, `DvTextButton`, `DvChip`, `DvSegmented`, `DvColorDot`, `DvSwitch`, `DvSlider`, `DvMenuContainer`, `DvFilenameText`, `DvAnimatedDialogSurface`, `DvToast`, `DvSearchField`), `ZoomableCanvas` (pan/zoom/S Pen input, palm rejection, overlays), `SettingsDialog`, `ExportDialog`, `BatchExportDialog`, `QuickGuideDialog`, `InteractiveWalkthroughDialog`, `BridgeSyncDialog`, `VersionHistorySheet`, `FileInspectorSheet`, `ProjectAssistantSheet` (deferred), `ProgramBadges`, `PointerInputUtils`.
-- `viewers/`: `AiViewerPane`, `PsdViewerPane`, `InddViewerPane`, `IdmlViewerPane`, `SimpleImageViewerPane` (SVG/TIFF), `Model3DViewerPane` + `Model3DGlSurface` (GLES2, VBOs, `RENDERMODE_WHEN_DIRTY`, clip-plane shader, ViewCube).
+- `viewers/`: `AiViewerPane`, `PsdViewerPane`, `InddViewerPane`, `IdmlViewerPane`, `SimpleImageViewerPane` (SVG/TIFF/JPEG), `Model3DViewerPane` + `Model3DGlSurface` (GLES2, VBOs, `RENDERMODE_WHEN_DIRTY`, clip-plane shader, ViewCube).
 - `layers/FloatingLayersPanel.kt`: floating layer card (nested folders, drag-and-drop with insertion line + haptics, precision mode, solo, PSD opacity, presets, undo/redo, filters).
 - `home/`: `HomeScreen`, `HomeSidebar`, `HomeFileCards`, `HomeProjectsView`.
 - `review/`: `QuantityRegisterSheet`, `ReviewPinsSheet`, `PageNavigatorDialog`, `GisContextDialog`.
@@ -207,7 +211,7 @@ DesignViewer/
 
 ---
 
-## 6. Vellum Bridge (desktop companion)
+## 6. Vellum Bridge (optional desktop helper)
 
 - `companion/vellum_bridge.py` (Python 3.11, stdlib-only HTTP server, default port **8765**). Start it with `Start_Vellum_Bridge.bat` or turn it into an exe with `build_windows_exe.bat`.
   ```powershell
@@ -215,7 +219,7 @@ DesignViewer/
   ```
 - Endpoints: `/api/health`, `/api/status`, `/api/config`, `/api/files`, `/api/download/<name>`, `/api/archicad/scan`, `/api/archicad/pull3d`, `/api/archicad/install-tapir`, `/api/indesign/optimize`.
 - Wi-Fi auto-discovery, with an optional PIN. Sync folder: `Documents\VellumSync`.
-- **Live 3D:** the bridge uses the free **Tapir** Archicad add-on (`Get3DGeometryOfElements`) to stream meshes grouped by element type. The tablet's "Pull Live 3D" button imports them, and they are then stored **offline** on the tablet.
+- **Live 3D:** the bridge uses the free **Tapir** Archicad add-on (`Get3DGeometryOfElements`) to stream meshes grouped by element type. The tablet's **Import live 3D from Archicad** action (currently labeled "Pull Live 3D" in code until Stage N3) imports them, and they are then stored **offline** on the tablet. See `companion/BRIDGE_SETUP.md` for setup steps.
 - Fallback without Tapir: in Archicad, File → Save As `.dae`/`.obj`, then save into the sync folder.
 - InDesign: "Configure InDesign Previews" / `scripts/Export_For_DesignViewer.jsx` makes InDesign save previews for **all pages** (by default InDesign only embeds previews of the first pages).
 - On the tablet, Bridge is **optional** (Settings toggle) and comes with an in-app setup guide (Quick Setup tab, Archicad tutorial cards).
@@ -223,7 +227,7 @@ DesignViewer/
 
 ---
 
-## 7. iOS / iPadOS port
+## 7. Vellum for iPad (iPadOS / iOS)
 
 - `iosApp/` is SwiftUI (`VellumApp`, `HomeView`, `PdfAiViewer` with PencilKit, `Model3DViewer`, `DocumentInspectors`, `BridgeClient`, `BridgeSyncSheet`, `Theme`, `Models`). The project is generated with **XcodeGen** (`project.yml`) and built through GitHub Actions (`.github/workflows/ios-build.yml`). Building on Windows is not possible.
 - It is a reduced feature set compared to Android. Mirror any feature changes there only if the user asks for it.
@@ -240,12 +244,47 @@ DesignViewer/
 
 ---
 
-## 9. Known open items / roadmap
+## 9. Current Status & Roadmap
 
-- **AI Project Assistant:** "Coming soon". The foundation is in place (`ProjectIntelligence`, `ProjectAssistantEngine`, `ProjectAiCloudClient`, `ProjectAssistantSheet`, settings fields `aiProvider`/`aiApiKey`/`aiModelName`/`aiCustomEndpoint`). Options for later: an optional on-device Gemma model (MediaPipe), a BYOK Gemini key, or a local Ollama server over LAN.
-- INDD: only shows the embedded previews. Full fidelity requires a PDF export or the all-pages preview setting.
-- iOS feature parity.
-- Ideas from the external reviews in `AI_REVIEW_PROMPTS.md` / `DESIGNVIEWER_COMPLETE_BRIEF.md` (structured issue review sessions, measure loupe, S Pen side-button modifiers, portrait bottom-sheet layouts).
+### ✅ N3A Android Language Audit — **Complete**
+- **483 English** and **483 Dutch** localization keys (verified parity)
+- **AppStrings constructor duplication fixed** — removed 11 erroneously duplicated keys from `data class AppStrings`; delegation via `UiPolishStrings` preserved
+- **Unit tests passed** (119 tests / 26 suites)
+- **assembleDebug passed**
+- **git diff --check passed**
+- All P0/P1/P2 terminology changes implemented in Android
+
+### ✅ PonyTail — **Installed & Active**
+- **Version 4.8.4** — available globally in FCC (`~/.claude/skills/ponytail`) and Antigravity (`.agents/skills/ponytail`)
+- **Modes:** `/ponytail lite|full|ultra` — behavioral/minimalism skill (not a context compressor)
+- **Role:** governs *what you build* (smallest correct diff, YAGNI ladder), not *how context is managed*
+
+### ✅ Context-mode — **Preserved & Functional**
+- Hooks: `PreToolUse` (Bash/Grep/Read/Glob → graphify guard, RTK), `SessionStart` (cache heal, impeccable), `PostToolUse` (Edit/Write → impeccable), `Stop` (impeccable deep pass)
+- Plugins: `context-mode@context-mode`, `claude-mem@thedotmack`, `superpowers@claude-plugins-official`, `code-simplifier@claude-plugins-official`, `codex@openai-codex`, `skill-creator@claude-plugins-official`, `claude-bughunter@elementalsouls`
+- No conflicts with PonyTail (orthogonal layers: context-mode = observation compression; PonyTail = generation constraint)
+
+### ⚠️ JPEG Integration — **Phase 2B In Progress**
+- **Completed:** `ImageTransformMath.kt` (pure Kotlin, all 8 EXIF orientations + rotation math), `JpegImageDecoder.kt` (Android: EXIF, sampled base ≤2560px, tiles ≤1800px, session lifecycle, OOM handling)
+- **Pending verification:** Physical Galaxy Tab S10+ install + cold launch + crash logcat
+- **Unresolved Phase 2A findings (carried forward):**
+  1. `major` — Temp `jpeg_doc_*.jpg` leak during active sessions (cleanup in `closeDocument`, `openUri`, `onCleared`, `openRevisionB`, `BatchExporter`)
+  2. `minor` — Filename-based JPEG calibration (fix in Phase 2D: `docId`-only)
+  3. `minor` — `fromFileNameOrBytes()` prioritizes extension over magic bytes
+  4. `info` — Uppercase multi-dot manifest pattern incomplete
+  5. Missing Phase 2A JVM tests for badges, `HomeFileCards`, misleading-extension
+
+### 📋 Deferred Decisions
+- **Export folder migration** — remains `Pictures/DesignViewer` (legacy); `MediaStore` on API 29+ deferred
+- **iPadOS localization** — requires own architecture stage (N3C)
+- **Android remains first release target**
+
+### 🗺️ Next Roadmap
+1. **FCC workflow optimization** (this session)
+2. **Verify & install current Android build on Galaxy Tab S10+** (`R5GLB2DYTLJ`)
+3. **N3C:** iPadOS localization architecture
+4. **N3D:** Cross-platform terminology audit
+5. **Resume JPEG Phase 2B corrective verification** (temp-file cleanup, `docId` calibration, instrumentation tests)
 
 ---
 
