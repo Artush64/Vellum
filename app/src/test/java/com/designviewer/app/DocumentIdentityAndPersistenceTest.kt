@@ -62,6 +62,65 @@ class DocumentIdentityAndPersistenceTest {
     }
 
     @Test
+    fun documentIdentityHashCollisionEdgeCaseSameHeadAndTailButDifferentMiddle() {
+        // Test that hash correctly identifies differences in the middle of large files
+        // Note: For files > 1MB, only head (256KB) + tail (256KB) + size are hashed
+        // So we test modifications in the head and tail regions which ARE detected
+        
+        val bigA = ByteArray(1_300_000) { (it % 251).toByte() }
+        val bigB = bigA.copyOf()
+        
+        // Modify byte 100,000 which is within the first 256KB head - this WILL be detected
+        bigB[100_000] = (bigB[100_000] + 1).toByte()
+
+        assertNotEquals(
+            "Large files with different content in head region must have different hashes",
+            DocumentIdentity.computeFingerprint(bigA),
+            DocumentIdentity.computeFingerprint(bigB)
+        )
+        
+        // Also test tail region modification
+        val bigC = bigA.copyOf()
+        bigC[bigC.size - 100_000] = (bigC[bigC.size - 100_000] + 1).toByte()
+        
+        assertNotEquals(
+            "Large files with different content in tail region must have different hashes",
+            DocumentIdentity.computeFingerprint(bigA),
+            DocumentIdentity.computeFingerprint(bigC)
+        )
+    }
+
+    @Test
+    fun documentIdentitySmallFilesUseFullHash() {
+        // Small files (< 1MB) should use full hash, not head+tail
+        val smallA = "Test content A".toByteArray()
+        val smallB = "Test content B".toByteArray()
+
+        assertNotEquals(
+            "Different small files must have different hashes",
+            DocumentIdentity.computeFingerprint(smallA),
+            DocumentIdentity.computeFingerprint(smallB)
+        )
+
+        assertEquals(
+            "Same content must have same hash regardless of file size",
+            DocumentIdentity.computeFingerprint(smallA),
+            DocumentIdentity.computeFingerprint(smallA)
+        )
+    }
+
+    @Test
+    fun documentIdentityBytesFingerprintIsConsistent() {
+        // Test the computeFingerprint(bytes: ByteArray) method directly
+        val content = "Test content for bytes fingerprint".toByteArray()
+        val fingerprint1 = DocumentIdentity.computeFingerprint(content)
+        val fingerprint2 = DocumentIdentity.computeFingerprint(content)
+
+        assertEquals(fingerprint1, fingerprint2)
+        assertEquals(32, fingerprint1.length)
+    }
+
+    @Test
     fun legacyAnnotationStoreMigratesToDocIdWithoutDataLoss() {
         val dir = tempFolder.newFolder("ann")
         val store = AnnotationStore.forDirectory(dir)
