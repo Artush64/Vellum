@@ -3,7 +3,7 @@
 **Date:** 2026-12-25  
 **Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
 **Active Branch:** `engineering/autonomous-master-execution`  
-**Current Commit:** `47b3d43`
+**Current Commit:** `1ec195e`
 
 ---
 
@@ -152,6 +152,25 @@ Immutable state object owned by `DesignViewerViewModel`. Contains:
 - `closeAll()`: Close all rendering resources
 
 **Note:** Session creation is handled by DocumentLoader; this only manages lifecycle.
+
+### 2.9 MeasureManager (Feature-Scoped Manager)
+
+**Location:** `app/src/main/java/.../model/MeasureManager.kt`
+
+**Responsibilities:**
+- Measurement state management (mode, line, points, unit)
+- Calibration (scale ratio, distance per unit)
+- Scale detection state tracking
+
+**Key Methods:**
+- `setMeasureMode()`: Change measurement mode
+- `updateMeasureLine()`: Update line measurement
+- `addMeasurePoint()`: Add point for path/area
+- `moveMeasurePoint()`: Move existing point
+- `undoMeasurePoint()`: Undo last point
+- `setCalibration()`: Set scale calibration (persists to preferences)
+- `clearMeasure()`: Clear all measurement state
+- `clearDetectedScaleBar()`: Clear detected scale bar
 
 ---
 
