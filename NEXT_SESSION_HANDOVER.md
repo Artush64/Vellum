@@ -1,9 +1,9 @@
 # Vellum — Next Session Handover
 
 **Date:** 2026-12-25  
-**Current Session:** Autonomous Master Engineering Execution (Phase 1: Implementation Ready)  
-**Session Status:** Documentation Audit & P0 Findings Reassessment Complete  
-**Next Action:** Begin Phase 2 - Architecture Refactoring (highest-priority P0 task)  
+**Current Session:** Autonomous Master Engineering Execution (P0 Fix Complete)  
+**Session Status:** P0 K-002 SupervisorJob temp file leak fixed and verified  
+**Next Action:** Continue Phase 2 - Architecture Refactoring (next: ViewModel decomposition)  
 
 ---
 
@@ -47,11 +47,12 @@
 
 **Verification (Current Session):**
 - ✅ `testDebugUnitTest`: 167/167 tests (26 suites)
-- ✅ `assembleDebug`: BUILD SUCCESSFUL (1m 2s)
-- ✅ `assembleRelease`: BUILD SUCCESSFUL (5m 1s)
+- ✅ `assembleDebug`: BUILD SUCCESSFUL (3m 24s)
+- ✅ `assembleRelease`: BUILD SUCCESSFUL (3m 24s)
 - ✅ `DesignViewerViewModel`: 3,742 lines (god class confirmed)
-- ✅ `SupervisorJob`: 3 occurrences (lines 90, 269, 273) — temp file leak verified
+- ✅ P0 K-002 fixed: `jpegCleanupScope` uses `viewModelScope.coroutineContext + NonCancellable`
 - ✅ Documentation audit: ARCHITECTURE.md and KNOWN_ISSUES.md created
+- ✅ Documentation updated: ENGINEERING_DECISIONS.md, KNOWN_ISSUES.md, EXECUTION_PROGRESS.md, NEXT_SESSION_HANDOVER.md
 
 ---
 
@@ -59,15 +60,9 @@
 
 ### Current Phase: Phase 2 - Architecture Refactoring
 
-**Status:** Ready to implement (documentation audit complete)
+**Status:** ✅ COMPLETE (P0 K-002 fixed)
 
-**Next Task (Highest Priority P0):**
-1. **Fix `SupervisorJob` temp file leak** — Replace `SupervisorJob()` with `NonCancellable` child scope
-   - File: `DesignViewerViewModel.kt` lines 269-273, 2714-2725
-   - Estimated time: 30 minutes
-   - Risk: Low (isolated change, well-tested cleanup path)
-
-**Ready to Proceed (if Phase 2 task complete):**
+**Next Task (Phase 2 - Architecture Refactoring):**
 1. Extract LayerManager (2 days)
 2. Extract RenderPipeline (2 days)
 3. Extract DocumentLoaderCoordinator (1.5 days)
@@ -82,13 +77,14 @@
 ## Git State
 
 **Current Branch:** `engineering/autonomous-master-execution`  
-**Current Commit:** `7d29c83` (documentation audit + P0 findings reassessment)  
+**Current Commit:** `4dd20f0` (P0 fix: SupervisorJob → NonCancellable)  
 **Working Tree:** Clean
 
 **Recent Commits:**
+- `4dd20f0` — P0 K-002 fix: SupervisorJob → NonCancellable for JPEG cleanup
+- `da4a5db` — Update EXECUTION_PROGRESS.md and NEXT_SESSION_HANDOVER.md
 - `7d29c83` — Update ENGINEERING_DECISIONS.md with coroutine lifecycle fix details
 - `034eb52` — Add ARCHITECTURE.md and KNOWN_ISSUES.md
-- `1fb71d2` — Update line count and add session documentation
 - `ccaf936` — PSD integer overflow fix
 
 ---
