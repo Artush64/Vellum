@@ -3,7 +3,7 @@
 **Date:** 2026-12-25  
 **Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
 **Active Branch:** `engineering/autonomous-master-execution`  
-**Current Commit:** `9cf8878`
+**Current Commit:** `47b3d43`
 
 ---
 
@@ -134,6 +134,24 @@ Immutable state object owned by `DesignViewerViewModel`. Contains:
 - `clearAnnotations()`: Clear all annotations
 
 **Note:** Uses `UndoRedoHistory` for state management and `AnnotationStore` for persistence.
+
+### 2.8 RenderPipeline (Feature-Scoped Manager)
+
+**Location:** `app/src/main/java/.../model/RenderPipeline.kt`
+
+**Responsibilities:**
+- Renderer/session lifecycle management
+- Close AiPdfRenderer and JpegSession
+- Job tracking (aiRenderJob, tileRenderJob, psdRenderJob, inddDecodeJob)
+
+**Key Methods:**
+- `setActiveAiRenderer()`: Set the active renderer
+- `setActiveJpegSession()`: Set the active session
+- `closeAiRenderer()`: Close the active renderer
+- `closeJpegSession()`: Close the active session
+- `closeAll()`: Close all rendering resources
+
+**Note:** Session creation is handled by DocumentLoader; this only manages lifecycle.
 
 ---
 
