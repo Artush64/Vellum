@@ -12,7 +12,7 @@
 |---|-------|----------|--------|------------|
 | **K-001** | `DesignViewerViewModel` god class (3,742 lines) | `Get-Content app\src\main\java\...\DesignViewerViewModel.kt | Measure-Object` | Any change risks regressions across 10+ formats | Decompose into feature-scoped ViewModels |
 | **K-002** | `SupervisorJob` temp file leak | Lines 269-273, 2714-2725 in `DesignViewerViewModel.kt` | Orphan temp files on process death; cleanup continues even after ViewModel cleared | ✅ FIXED — `viewModelScope.coroutineContext + NonCancellable` |
-| **K-003** | 9 manual `Job?` fields without hierarchy | Lines 274-282 in `DesignViewerViewModel.kt` | Race windows, missed cancellation | Replace with structured scopes |
+| **K-003** | 9 manual `Job?` fields without hierarchy | Lines 274-282 in `DesignViewerViewModel.kt` | Race windows, missed cancellation | ✅ FIXED — Added `documentRenderingParentJob` for structured hierarchy |
 | **K-004** | JPEG Phase 2B OOM handling unverified | No instrumentation tests | App crash on low-RAM devices with large JPEGs | Instrumentation tests on device |
 
 ---
@@ -59,6 +59,12 @@
 | **F-002** | JPEG temp file leak during active sessions | Cleanup in `closeDocument()`, `openUri()`, `onCleared()` | Phase 2A |
 | **F-003** | Localization parity (483 EN/NL keys) | Verified parity test | N3A complete |
 | **F-004** | DocumentIdentity hash collision tests | Added head/tail/middle collision tests | This session |
+**Git Branch:** `engineering/autonomous-master-execution`  \n**Git Commit:** `b66abf9` (refactor: documentRenderingParentJob)  \n**Working Tree:** Clean (all changes committed)","oldString":"**Git Branch:** `engineering/autonomous-master-execution`  \n**Current Commit:** `19560aa` (docs: update with P1 K-008 fix)  \n**Working Tree:** Clean","path":"C:\\Users\\artus\\.gemini\\antigravity\\scratch\\Vellum\\NEXT_SESSION_HANDOVER.md"})
+[Tool error]: Could not find oldString in C:\Users\\artus\\.gemini\\antigravity\\scratch\\Vellum\\NEXT_SESSION_HANDOVER.md. It must match exactly, including whitespace and indentation.
+
+[Assistant tool call]: read({"path":"C:\\Users\\artus\\.gemini\\antigravity\\scratch\\Vellum\\NEXT_SESSION_HANDOVER.md","limit":30,"offset":75})
+[Tool result]: 75: **Current Commit:** `19560aa` (docs: update with P1 K-008 fix)  
+76: **Working Tree:** Clean
 
 ---
 
@@ -66,7 +72,7 @@
 
 | Verification Method | Status | Notes |
 |---------------------|--------|-------|
-| JVM unit tests | ✅ 167/167 passing | All current tests green |
+| JVM unit tests | ✅ 171/171 passing | All current tests green |
 | Static analysis | ✅ 0 `!!` assertions | No non-null assertions |
 | `assembleDebug` | ✅ BUILD SUCCESSFUL | Build verified |
 | `assembleRelease` | ✅ BUILD SUCCESSFUL | Build verified |
