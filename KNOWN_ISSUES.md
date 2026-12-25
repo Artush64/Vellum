@@ -24,7 +24,7 @@
 | **K-005** | `AppStrings.kt` 1,752 lines | `app/src/main/java/.../AppStrings.kt` | Compile-time coupling, no namespacing | Split by feature or migrate to XML resources |
 | **K-006** | `ZoomableCanvas.kt` 1,678 lines | `app/src/main/java/.../ZoomableCanvas.kt` | Touch bugs hard to isolate | Extract Loupe/Ruler/Grid overlays |
 | **K-007** | No instrumentation tests for JPEG Phase 2B | No `app/src/androidTest/` tests | Unverified OOM handling | Add low-RAM device tests |
-| **K-008** | No test for `DocumentIdentity` hash collision | First 64KB + size only | Theoretical PDF header collision | Add collision-edge tests |
+| **K-008** | No test for `DocumentIdentity` hash collision | First 64KB + size only | Theoretical PDF header collision | ✅ FIXED — Added head/tail/middle collision tests |
 | **K-009** | No benchmark for large multi-page PDF | `AiPdfRenderer` untested | Unknown performance at scale | Add large-PDF benchmark |
 | **K-010** | No 120 Hz canvas performance test | Galaxy Tab S10+ untested | Potential frame drops | Add zoom/pan benchmark |
 
@@ -58,6 +58,7 @@
 | **F-001** | PSD integer overflow in `DecodedChannel.sample()` | Use `Long` arithmetic | `ccaf936`, `faf85b3` |
 | **F-002** | JPEG temp file leak during active sessions | Cleanup in `closeDocument()`, `openUri()`, `onCleared()` | Phase 2A |
 | **F-003** | Localization parity (483 EN/NL keys) | Verified parity test | N3A complete |
+| **F-004** | DocumentIdentity hash collision tests | Added head/tail/middle collision tests | This session |
 
 ---
 
@@ -84,8 +85,8 @@
 - [ ] Extract `LayerManager` from `DesignViewerViewModel`
 - [ ] Extract `RenderPipeline` from `DesignViewerViewModel`
 - [ ] Extract `DocumentLoaderCoordinator` from `DesignViewerViewModel`
-- [ ] Fix `SupervisorJob` temp file leak pattern
 - [ ] Replace 9 manual `Job?` fields with structured scopes
+- [ ] Fix `SupervisorJob` temp file leak pattern ✅ **COMPLETED**
 
 ### Phase 3 (Testing)
 - [ ] Add `ZoomableCanvas` performance benchmark

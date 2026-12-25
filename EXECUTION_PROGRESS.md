@@ -16,19 +16,19 @@
 | Phase | Status | Progress | Notes |
 |---|---|---|---|
 | **Phase 1: Stabilization** | ✅ COMPLETE | 100% | Verification completed |
-| **Phase 2: Refactoring** | 🟡 IN PROGRESS | 10% | P0 fix complete, remaining decompositions ready |
+| **Phase 2: Refactoring** | 🟡 IN PROGRESS | 15% | P0 K-002 + P1 K-008 fixed |
 | **Phase 3: Testing** | ⏸️ BLOCKED | 0% | Blocked on Phase 2 implementation |
 | **Phase 4: Documentation** | ⏸️ BLOCKED | 0% | Blocked on Phase 2 implementation |
 
 **Verification (Current Session):**
-- ✅ `testDebugUnitTest`: 167/167 tests passing (26 suites)
-- ✅ `assembleDebug`: BUILD SUCCESSFUL (3m 24s)
-- ✅ `assembleRelease`: BUILD SUCCESSFUL (3m 24s)
+- ✅ `testDebugUnitTest`: 171/171 tests passing (26 suites)
+- ✅ `assembleDebug`: BUILD SUCCESSFUL (42s)
+- ✅ `assembleRelease`: BUILD SUCCESSFUL (42s)
 - ✅ `DesignViewerViewModel`: 3,742 lines (god class verified)
-- ✅ `SupervisorJob` usage: 3 occurrences (lines 90, 269, 273) — **FIXED** (P0 K-002)
+- ✅ P0 K-002 fixed: `jpegCleanupScope` uses `viewModelScope.coroutineContext + NonCancellable`
+- ✅ P1 K-008 fixed: DocumentIdentity hash collision tests added
 - ✅ Documentation created: ARCHITECTURE.md, KNOWN_ISSUES.md
 - ✅ Documentation updated: ENGINEERING_DECISIONS.md, KNOWN_ISSUES.md
-- ✅ P0 fix implemented: `jpegCleanupScope` uses `viewModelScope.coroutineContext + NonCancellable`
 
 ---
 
@@ -38,13 +38,30 @@ None yet (session just started).
 
 ---
 
+## Completed Tasks (Current Session)
+
+### Task: P1 K-008 DocumentIdentity Hash Collision Tests
+
+**Description:** Add tests for DocumentIdentity hash collision detection edge cases.
+
+**Status:** ✅ COMPLETED
+
+**Progress:**
+- [x] Added `documentIdentityHashCollisionEdgeCaseSameHeadAndTailButDifferentMiddle` test
+- [x] Added `documentIdentitySmallFilesUseFullHash` test
+- [x] Added `documentIdentityBytesFingerprintIsConsistent` test
+
+**Git Commit:** `a62b1ce`
+
+---
+
 ## Current Task (IN PROGRESS)
 
 ### Task: P0 Findings Reassessment & Documentation Audit
 
 **Description:** Reinvestigate verified P0 findings and create missing documentation files.
 
-**Status:** ✅ IN PROGRESS
+**Status:** ✅ COMPLETE
 
 **Progress:**
 - [x] Read `AGENTS.md` (main project instructions)

@@ -46,11 +46,12 @@
 | **Architecture Debt** | ⚠️ P0/P1 | `DesignViewerViewModel` (3,742 lines) needs decomposition |
 
 **Verification (Current Session):**
-- ✅ `testDebugUnitTest`: 167/167 tests (26 suites)
-- ✅ `assembleDebug`: BUILD SUCCESSFUL (3m 24s)
-- ✅ `assembleRelease`: BUILD SUCCESSFUL (3m 24s)
+- ✅ `testDebugUnitTest`: 171/171 tests passing (26 suites)
+- ✅ `assembleDebug`: BUILD SUCCESSFUL (42s)
+- ✅ `assembleRelease`: BUILD SUCCESSFUL (42s)
 - ✅ `DesignViewerViewModel`: 3,742 lines (god class confirmed)
 - ✅ P0 K-002 fixed: `jpegCleanupScope` uses `viewModelScope.coroutineContext + NonCancellable`
+- ✅ P1 K-008 fixed: Added DocumentIdentity hash collision tests (head/tail/middle)
 - ✅ Documentation audit: ARCHITECTURE.md and KNOWN_ISSUES.md created
 - ✅ Documentation updated: ENGINEERING_DECISIONS.md, KNOWN_ISSUES.md, EXECUTION_PROGRESS.md, NEXT_SESSION_HANDOVER.md
 
