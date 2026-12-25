@@ -3,7 +3,7 @@
 **Date:** 2026-12-25  
 **Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
 **Active Branch:** `engineering/autonomous-master-execution`  
-**Current Commit:** `5395e83`
+**Current Commit:** `7ea80b7`
 
 ---
 
@@ -230,6 +230,21 @@ Note: Workspace operations are Android-specific (require Context, stores).
 - `discoverBridges()`: Discover Bridge servers on local network
 
 Note: High-level operations requiring Context/ViewModel are delegated by ViewModel.
+
+### 2.13 VersionHistoryManager (Feature-Scoped Manager)
+
+**Location:** `app/src/main/java/.../android/VersionHistoryManager.kt`
+
+**Responsibilities:**
+- Document version snapshot management
+- Save/restore/delete snapshots with annotations, layers, page index
+
+**Key Methods:**
+- `listSnapshots()`: List all snapshots for a document
+- `saveSnapshot()`: Save a new snapshot
+- `deleteSnapshot()`: Delete a snapshot by ID
+
+Note: ViewModel delegates to this manager for version history operations.
 
 ---
 
