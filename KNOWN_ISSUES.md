@@ -1,0 +1,97 @@
+# Vellum — Known Issues & Technical Debt
+
+**Date:** 2026-12-25  
+**Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
+**Active Branch:** `engineering/autonomous-master-execution`
+
+---
+
+## 1. Critical Priority (P0) — Must Fix Before Production
+
+| ID | Issue | Evidence | Impact | Mitigation |
+|---|-------|----------|--------|------------|
+| **K-001** | `DesignViewerViewModel` god class (3,742 lines) | `Get-Content app\src\main\java\...\DesignViewerViewModel.kt | Measure-Object` | Any change risks regressions across 10+ formats | Decompose into feature-scoped ViewModels |
+| **K-002** | `SupervisorJob` temp file leak | Lines 269-273 in `DesignViewerViewModel.kt` | Orphan temp files on process death | Replace with `NonCancellable` child scope |
+| **K-003** | 9 manual `Job?` fields without hierarchy | Lines 274-282 in `DesignViewerViewModel.kt` | Race windows, missed cancellation | Replace with structured scopes |
+| **K-004** | JPEG Phase 2B OOM handling unverified | No instrumentation tests | App crash on low-RAM devices with large JPEGs | Instrumentation tests on device |
+
+---
+
+## 2. High Priority (P1) — Fix Before Feature Expansion
+
+| ID | Issue | Evidence | Impact | Mitigation |
+|---|-------|----------|--------|------------|
+| **K-005** | `AppStrings.kt` 1,752 lines | `app/src/main/java/.../AppStrings.kt` | Compile-time coupling, no namespacing | Split by feature or migrate to XML resources |
+| **K-006** | `ZoomableCanvas.kt` 1,678 lines | `app/src/main/java/.../ZoomableCanvas.kt` | Touch bugs hard to isolate | Extract Loupe/Ruler/Grid overlays |
+| **K-007** | No instrumentation tests for JPEG Phase 2B | No `app/src/androidTest/` tests | Unverified OOM handling | Add low-RAM device tests |
+| **K-008** | No test for `DocumentIdentity` hash collision | First 64KB + size only | Theoretical PDF header collision | Add collision-edge tests |
+| **K-009** | No benchmark for large multi-page PDF | `AiPdfRenderer` untested | Unknown performance at scale | Add large-PDF benchmark |
+| **K-010** | No 120 Hz canvas performance test | Galaxy Tab S10+ untested | Potential frame drops | Add zoom/pan benchmark |
+
+---
+
+## 3. Medium Priority (P2) — Nice to Have
+
+| ID | Issue | Evidence | Impact | Mitigation |
+|---|-------|----------|--------|------------|
+| **K-011** | No incremental saves | Full re-save on every change | Slow save for large documents | Implement delta saves |
+| **K-012** | No network sync | Offline only | Manual backup required | Optional cloud sync |
+| **K-013** | No undo for document switching | User must re-open | Poor UX for A/B compare | Add recent documents stack |
+| **K-014** | No transactional persistence | Data loss on crash | Risk for review data | Add WAL or similar |
+
+---
+
+## 4. Low Priority (P3) — Enhancement Ideas
+
+| ID | Issue | Evidence | Impact | Notes |
+|---|-------|----------|--------|-------|
+| **K-015** | No iOS Keychain migration verification | No physical iPad test | Potential data loss | Test on device |
+| **K-016** | No Bridge Tapir integration validation | Requires Archicad plugin | Live 3D untested | Test with Tapir |
+| **K-017** | No S Pen hover/palm rejection test | No specific tests | Potential input bugs | Add S Pen test suite |
+
+---
+
+## 5. Fixed Issues (Historical)
+
+| ID | Issue | Resolution | Date |
+|---|-------|------------|------|
+| **F-001** | PSD integer overflow in `DecodedChannel.sample()` | Use `Long` arithmetic | `ccaf936`, `faf85b3` |
+| **F-002** | JPEG temp file leak during active sessions | Cleanup in `closeDocument()`, `openUri()`, `onCleared()` | Phase 2A |
+| **F-003** | Localization parity (483 EN/NL keys) | Verified parity test | N3A complete |
+
+---
+
+## 6. Verification Status
+
+| Verification Method | Status | Notes |
+|---------------------|--------|-------|
+| JVM unit tests | ✅ 167/167 passing | All current tests green |
+| Static analysis | ✅ 0 `!!` assertions | No non-null assertions |
+| `assembleDebug` | ✅ BUILD SUCCESSFUL | Build verified |
+| `assembleRelease` | ✅ BUILD SUCCESSFUL | Build verified |
+| Physical device test | ⚠️ Not run | Device `R5GLB2DYTLJ` not connected |
+
+---
+
+## 7. Action Plan
+
+### Phase 1 (Stabilization) — If Device Available
+- [ ] Physical tablet validation
+- [ ] JPEG Phase 2B instrumentation tests
+- [ ] S Pen / canvas performance tests
+
+### Phase 2 (Refactoring)
+- [ ] Extract `LayerManager` from `DesignViewerViewModel`
+- [ ] Extract `RenderPipeline` from `DesignViewerViewModel`
+- [ ] Extract `DocumentLoaderCoordinator` from `DesignViewerViewModel`
+- [ ] Fix `SupervisorJob` temp file leak pattern
+- [ ] Replace 9 manual `Job?` fields with structured scopes
+
+### Phase 3 (Testing)
+- [ ] Add `ZoomableCanvas` performance benchmark
+- [ ] Add `DocumentIdentity` collision tests
+- [ ] Add `AiPdfRenderer` large PDF benchmark
+
+---
+
+*This file is authoritative for issue tracking. Update after every fix or new discovery.*

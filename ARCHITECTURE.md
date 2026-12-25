@@ -1,0 +1,164 @@
+# Vellum — Architecture Overview
+
+**Date:** 2026-12-25  
+**Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
+**Active Branch:** `engineering/autonomous-master-execution`
+
+---
+
+## 1. System Architecture
+
+Vellum is an **offline-first** design review application for large tablets (Samsung Galaxy Tab S10+ as primary target). The architecture follows these principles:
+
+| Principle | Implementation |
+|-----------|----------------|
+| Offline-first | All parsing, rendering, and core UI work locally |
+| Single source of truth | One `ViewerUiState` StateFlow in `DesignViewerViewModel` |
+| No DI framework | Manual dependency injection via constructor parameters |
+| No database | Flat file persistence (SharedPreferences, JSON, CSV) |
+| Structured concurrency | `viewModelScope` primary, manual job fields for specific tasks |
+
+---
+
+## 2. Core Components
+
+### 2.1 Android Application
+
+| Module | Responsibility | Key Classes |
+|--------|----------------|-------------|
+| **Main** | App lifecycle, activities, intents | `MainActivity`, `AndroidManifest.xml` |
+| **UI** | Compose UI, ViewModel, state | `DesignViewerApp`, `DesignViewerViewModel` |
+| **Model** | Pure Kotlin data models | `DesignFormat`, `DocumentModels`, `ToolModels`, `ReviewModels` |
+| **Parser** | File format parsing | `AiParser`, `PsdParser`, `InddParser`, `IdmlParser`, `SvgParser`, `TiffParser`, `JpegImageDecoder`, `Model3DParser` |
+| **Android** | Android-specific I/O & services | `DocumentLoader`, `AiPdfRenderer`, `DiskRenderCache`, `AppPreferences`, `AnnotationStore`, `ProjectDataStore`, `ProjectWorkspaceStore`, `VersionHistoryStore`, `BackupManager`, `VellumBridgeClient` |
+
+### 2.2 Document Formats
+
+| Format | Extensions | Parser | Key Features |
+|--------|------------|--------|--------------|
+| Illustrator/PDF | `.ai`, `.pdf` | `AiParser`, `AiPdfRenderer` | PDF stream rendering, OCG layer toggling, page navigation |
+| Photoshop | `.psd` | `PsdParser` | Layer composite, opacity/dimmed, own compositor |
+| InDesign | `.indd` | `InddParser` | XMP metadata, page JPEG previews |
+| IDML | `.idml` | `IdmlParser` | In-memory ZIP, spreads, pages, stories |
+| SVG | `.svg` | `SvgParser` | Android renderer |
+| TIFF | `.tif`, `.tiff` | `TiffParser` | Custom decoder |
+| JPEG | `.jpg`, `.jpeg` | `JpegImageDecoder` | EXIF orientation, sampled decode, tiles, OOM handling |
+| 3D/Archicad | `.obj`, `.stl`, `.glb`, `.dae`, `.pln` | `Model3DParser`, `ColladaParser` | OpenGL ES 2.0 viewer, orbit, section plane, BIM grouping |
+
+### 2.3 UI State (`ViewerUiState`)
+
+Immutable state object owned by `DesignViewerViewModel`. Contains:
+
+- **Document state**: `document`, `fileName`, `pageCount`, `selectedSpreadIndex`
+- **Rendering state**: `activeVisualBitmap`, `highResRegion`, `layerVisibility`
+- **Tools state**: `currentToolMode`, `activeAnnotations`, `currentMeasurement`
+- **Compare state**: `compareMode`, `compareDiffBitmap`, `compareOffsetNormX/Y`
+- **GIS state**: `geoReference`, `controlPoints`, `gisOverlay`
+- **Review state**: `reviewBundle` (pins, measurements, takeoffs, viewpoints)
+- **UI state**: `settings`, `toast`, `errorMessage`, `assistantMessages`
+
+---
+
+## 3. Data Flow
+
+### 3.1 Document Opening
+
+```
+User Action → MainActivity.onActivityResult() → openUri()
+    ↓
+DesignViewerViewModel.openUri()
+    ↓
+DocumentLoader.loadFromUri() → Detect Format → Call Parser
+    ↓
+Parser returns LoadedDesignDocument
+    ↓
+DesignViewerViewModel updates ViewerUiState
+    ↓
+Compose UI re-renders
+```
+
+### 3.2 Rendering Pipeline
+
+| Format | Renderer | Cache | Notes |
+|--------|----------|-------|-------|
+| AI/PDF | `AiPdfRenderer` | `DiskRenderCache` + RAM | PDF stream, high-res tiles, layer patching |
+| PSD | `PsdDocument.renderComposite()` | RAM only | Layer compositor, opacity/dimmed |
+| JPEG | `JpegImageDecoder.JpegSession` | RAM (tiles) | `BitmapRegionDecoder`, OOM recovery |
+| 3D | `Model3DGlSurface` | VRAM | OpenGL ES 2.0, VBOs, section plane |
+
+### 3.3 Persistence
+
+| Data | Storage | Format |
+|------|---------|--------|
+| Settings | `SharedPreferences` | XML |
+| Recent files / Pins | `ProjectDataStore` | JSON |
+| Layer presets | `AppPreferences` | SharedPreferences |
+| Workspaces | `ProjectWorkspaceStore` | JSON |
+| Version snapshots | `VersionHistoryStore` | JSON + sketches |
+| Backups | `BackupManager` | `.zip` archives |
+| Annotations | `AnnotationStore` | JSON per page |
+
+---
+
+## 4. Concurrency Model
+
+### 4.1 Current State
+
+| Scope | Type | Purpose |
+|-------|------|---------|
+| `viewModelScope` | `ViewModel` built-in | Primary scope for UI-related work |
+| `jpegCleanupScope` | `CoroutineScope(SupervisorJob() + Dispatchers.IO)` | JPEG temp file cleanup (detached) |
+| Manual `Job?` fields | 9 fields | Format-specific rendering jobs |
+
+### 4.2 Issues
+
+- `SupervisorJob` bypassing `viewModelScope` creates temp file leak risk
+- 9 manual `Job?` fields without structured hierarchy
+- Race windows between `job.cancel()` and `job = null`
+
+### 4.3 Target State (Phase 2)
+
+| Scope | Purpose |
+|-------|---------|
+| `documentLoaderScope` | Document loading jobs |
+| `renderScope` | Rendering jobs |
+| `cleanupScope` | Temp file cleanup with `NonCancellable` |
+
+---
+
+## 5. Architecture Debt
+
+| ID | Issue | Severity | Lines | Status |
+|---|-------|----------|-------|--------|
+| AD-001 | `DesignViewerViewModel` god class (3,742 lines) | P0 | 3,742 | Verified |
+| AD-002 | `SupervisorJob` temp file leak | P0 | 269-273 | Verified |
+| AD-003 | 15+ manual `Job?` fields | P0 | Throughout | Verified |
+| AD-004 | `AppStrings.kt` (1,752 lines) | P1 | 1,752 | Documented |
+| AD-005 | `ZoomableCanvas.kt` (1,678 lines) | P1 | 1,678 | Documented |
+
+---
+
+## 6. Test Strategy
+
+| Test Type | Location | Coverage | Status |
+|-----------|----------|----------|--------|
+| JVM Unit | `app/src/test/java/` | 167 tests | ✅ All passing |
+| Format Parsers | `parser/` | Pure Kotlin | ✅ Verified |
+| Model Math | `model/` | Pure Kotlin | ✅ Verified |
+| Android I/O | `android/` | Partial | ⚠️ Incomplete |
+| Instrumentation | `app/src/androidTest/` | Minimal | ⚠️ Gaps |
+
+---
+
+## 7. Known Limitations
+
+| Issue | Impact | Workaround |
+|-------|--------|------------|
+| No transactional persistence | Data loss on crash | Frequent saves |
+| No undo for document switching | User must re-open | Manual reversion |
+| No incremental saves | Full re-save on every change | N/A |
+| No network sync | Offline only | Manual backup/restore |
+
+---
+
+*This document is authoritative for architecture understanding. Update after any structural changes.*
