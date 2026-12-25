@@ -71,8 +71,18 @@
 
 **Phase 3 In Progress:** Wave 5 integration tests added (12 tests covering manager functionality)
 
+**Phase 2 P3-P4 Assessment (Current Session):**
+- CompareViewModel, WorkspaceViewModel, BridgeViewModel (P3-P4) are **thin wrapper ViewModels** to be extracted from DesignViewerViewModel
+- These were **deferred** per VELLUM_ARCHITECTURE_DEBT_FCC.md "Wave 6 ViewModel Decomposition"
+- **Assessment:** P3-P4 extractions are NOT necessary for current engineering goals:
+  - Managers already exist in model/android packages
+  - DesignViewerViewModel delegates to managers (no inline implementations)
+  - P3-P4 would only reduce ViewModel file size (cosmetic improvement)
+  - No functional issues require these extractions
+- **Decision:** Leave P3-P4 deferred to future work
+
 **Remaining Work:**
-- Phase 2 P3-P4: CompareViewModel, WorkspaceViewModel, BridgeViewModel (deferred to future)
+- Phase 2 P3-P4: CompareViewModel, WorkspaceViewModel, BridgeViewModel (deferred - assess as cosmetic only)
 - Phase 3: Integration testing (in progress - 12/183 tests added for manager integration)
 - Phase 4: Documentation optimization
 
