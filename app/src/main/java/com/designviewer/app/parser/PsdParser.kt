@@ -18,6 +18,103 @@ import java.util.zip.DataFormatException
 import java.util.zip.Inflater
 import kotlin.math.abs
 
+private const val LAYER_RECORD_RETAINED_BASE_BYTES = 256L
+private const val CHANNEL_SPEC_RETAINED_BYTES = 48L
+private const val CHANNEL_TABLE_SCRATCH_BYTES_PER_CHANNEL = 48L
+private const val CHANNEL_LOCATION_RETAINED_BYTES = 48L
+private const val LAYER_NAME_RETAINED_OVERHEAD_BYTES = 64L
+private const val STREAM_CHUNK_BYTES = 64 * 1024
+private const val PIXEL_CANCEL_MASK = 0xFFF
+private const val ROW_PIXEL_CANCEL_MASK = 0x3FFF
+
+/**
+ * Cooperative cancellation context used inside the parser. Throws a typed [PsdParseException]
+ * with [PsdDecodeError.CANCELLED]; the result-based decode entry points translate it to a
+ * [PsdDecodeResult.Failure] without caching anything, and the parse entry points propagate it.
+ */
+private class DecodeCancellation(private val token: PsdDecodeCancellationToken) {
+    fun check() {
+        if (Thread.currentThread().isInterrupted) {
+            throw PsdParseException(
+                PsdDecodeError.CANCELLED,
+                "PSD operation was cancelled because the thread was interrupted"
+            )
+        }
+        if (token.isCancelled()) {
+            throw PsdParseException(
+                PsdDecodeError.CANCELLED,
+                "PSD operation was cancelled by the caller"
+            )
+        }
+    }
+}
+
+/**
+ * Accumulates layer metadata estimates with checked Long arithmetic and enforces the metadata
+ * limits in [PsdDecodeLimits] before records, channel tables or extra buffers are retained.
+ */
+internal class PsdLayerMetadataBudget(private val limits: PsdDecodeLimits) {
+    var aggregateChannelDescriptors: Long = 0L
+        private set
+    var aggregateMetadataBytes: Long = 0L
+        private set
+    var retainedMetadataBytes: Long = 0L
+        private set
+
+    fun reserveLayerChannels(layerIndex: Int, channelCount: Int) {
+        if (channelCount < 0 || channelCount > limits.maxChannelsPerLayer) {
+            throw PsdParseException(
+                PsdDecodeError.OVERSIZED_LAYER_METADATA,
+                "Layer $layerIndex declares $channelCount channels, exceeding limit ${limits.maxChannelsPerLayer}"
+            )
+        }
+        val next = checkedAdd(
+            aggregateChannelDescriptors,
+            channelCount.toLong(),
+            "Aggregate layer channel descriptors"
+        )
+        if (next > limits.maxAggregateChannelDescriptors.toLong()) {
+            throw PsdParseException(
+                PsdDecodeError.OVERSIZED_LAYER_METADATA,
+                "Aggregate layer channel descriptors $next exceed limit ${limits.maxAggregateChannelDescriptors}"
+            )
+        }
+        aggregateChannelDescriptors = next
+    }
+
+    fun reserveAggregateMetadataBytes(layerIndex: Int, bytes: Long) {
+        val next = checkedAdd(aggregateMetadataBytes, bytes, "Aggregate layer metadata estimate")
+        if (next > limits.maxAggregateMetadataBytes) {
+            throw PsdParseException(
+                PsdDecodeError.OVERSIZED_LAYER_METADATA,
+                "Layer $layerIndex aggregate metadata estimate $next exceeds limit ${limits.maxAggregateMetadataBytes}"
+            )
+        }
+        aggregateMetadataBytes = next
+    }
+
+    fun reserveRetainedMetadataBytes(layerIndex: Int, bytes: Long) {
+        val next = checkedAdd(retainedMetadataBytes, bytes, "Retained layer metadata estimate")
+        if (next > limits.maxRetainedMetadataBytes) {
+            throw PsdParseException(
+                PsdDecodeError.OVERSIZED_LAYER_METADATA,
+                "Layer $layerIndex retained metadata estimate $next exceeds limit ${limits.maxRetainedMetadataBytes}"
+            )
+        }
+        retainedMetadataBytes = next
+    }
+
+    private fun checkedAdd(current: Long, delta: Long, context: String): Long {
+        if (current < 0L || delta < 0L || current > Long.MAX_VALUE - delta) {
+            throw PsdParseException(
+                PsdDecodeError.OVERSIZED_LAYER_METADATA,
+                "$context arithmetic overflow ($current + $delta)"
+            )
+        }
+        return current + delta
+    }
+}
+
 /**
  * Pure-Kotlin Adobe Photoshop (.psd) binary parser supporting header, color mode data,
  * layer records, raw & PackBits-compressed channels, and merged composite image data.
@@ -94,10 +191,26 @@ object PsdParser {
      * Eager in-memory parser retained for API compatibility. New file-backed callers should use
      * [parseFile] so layer pixels and the composite are not decoded during parsing.
      */
-    fun parse(bytes: ByteArray): PsdDocument {
-        val limits = PsdDecodeLimits()
+    fun parse(bytes: ByteArray): PsdDocument =
+        parse(bytes, PsdDecodeLimits(), PsdDecodeCancellationToken.NONE)
+
+    /**
+     * Eager in-memory parser with explicit resource limits.
+     */
+    fun parse(bytes: ByteArray, limits: PsdDecodeLimits): PsdDocument =
+        parse(bytes, limits, PsdDecodeCancellationToken.NONE)
+
+    /**
+     * Eager in-memory parser with explicit resource limits and optional cooperative cancellation.
+     */
+    fun parse(
+        bytes: ByteArray,
+        limits: PsdDecodeLimits,
+        cancellation: PsdDecodeCancellationToken
+    ): PsdDocument {
+        val cancel = DecodeCancellation(cancellation)
         return try {
-            parseEager(bytes, limits)
+            parseEager(bytes, limits, cancel)
         } catch (failure: PsdDecodeFailure) {
             throw PsdParseException(failure.error, failure.message ?: failure.error.name, failure)
         } catch (parseException: PsdParseException) {
@@ -105,8 +218,13 @@ object PsdParser {
         }
     }
 
-    private fun parseEager(bytes: ByteArray, limits: PsdDecodeLimits): PsdDocument {
+    private fun parseEager(
+        bytes: ByteArray,
+        limits: PsdDecodeLimits,
+        cancel: DecodeCancellation
+    ): PsdDocument {
         val reader = ByteReader(bytes)
+        cancel.check()
 
         // Section 1: File Header (26 bytes)
         if (reader.remaining < 26) parseFail(PsdDecodeError.TRUNCATED_DATA, "File too small to be a valid PSD (${bytes.size} bytes)")
@@ -189,23 +307,28 @@ object PsdParser {
                         parseFail(PsdDecodeError.OVERSIZED_LAYER_METADATA, "Layer count $layerCount exceeds limit ${limits.maxLayerRecords}")
                     }
                     val records = ArrayList<ParsedLayerRecord>(layerCount)
+                    val metadataBudget = PsdLayerMetadataBudget(limits)
                     for (i in 0 until layerCount) {
+                        cancel.check()
                         if (reader.position.toLong() + 18L > layerInfoEnd.toLong()) {
                             parseFail(PsdDecodeError.TRUNCATED_DATA, "Layer record $i is truncated")
                         }
-                        records.add(readLayerRecord(reader, layerInfoEnd, i, limits))
+                        records.add(readLayerRecord(reader, layerInfoEnd, i, limits, metadataBudget, cancel))
                     }
 
-                    val (groupPathByRecordIdx, ancestorVisibleByRecordIdx) = reconstructFolderHierarchy(records)
+                    val (groupPathByRecordIdx, ancestorVisibleByRecordIdx) =
+                        reconstructFolderHierarchy(records, cancel)
 
                     var nextLayerId = 0
                     for ((index, record) in records.withIndex()) {
+                        cancel.check()
                         val layerWidth = geometrySpan(record.right, record.left)
                         val layerHeight = geometrySpan(record.bottom, record.top)
                         val isDivider = record.sectionDividerType in 1..3
                         val hasPixels = !isDivider && layerWidth > 0L && layerHeight > 0L
                         val decodedChannels = HashMap<Int, DecodedChannel>(record.channels.size)
                         for (spec in record.channels) {
+                            cancel.check()
                             val chanStart = reader.position.toLong()
                             if (spec.dataLength > layerInfoEnd - chanStart) {
                                 parseFail(PsdDecodeError.TRUNCATED_DATA, "Layer $index channel ${spec.channelId} length ${spec.dataLength} exceeds layer info section")
@@ -220,8 +343,25 @@ object PsdParser {
                             val chanEnd = chanEndLong.toInt()
                             if (hasPixels) {
                                 val pixelCount = checkedPixelCount(layerWidth, layerHeight, limits, "Layer $index")
-                                ensureDecodeBudget(pixelCount, record.channels.size, depth, limits, "Layer $index")
                                 val compression = reader.readUInt16()
+                                val rowBytesLong = checkedMul(layerWidth, bytesPerSampleFor(depth).toLong(), "Layer $index row size")
+                                val encodedAvailable = (chanEndLong - reader.position.toLong()).coerceAtLeast(0L)
+                                val baseEstimate = checkedWorkingBytes(
+                                    pixelCount,
+                                    record.channels.size,
+                                    bytesPerSampleFor(depth)
+                                )
+                                val scratch = channelScratchBytes(
+                                    compression = compression,
+                                    rowBytes = rowBytesLong,
+                                    encodedBytes = encodedAvailable,
+                                    fileBacked = false
+                                )
+                                ensureByteBudget(
+                                    checkedAdd(baseEstimate, scratch, "Layer $index decode budget"),
+                                    limits,
+                                    "Layer $index"
+                                )
                                 val decoded = decodeChannelPlane(
                                     reader = reader,
                                     compression = compression,
@@ -230,7 +370,8 @@ object PsdParser {
                                     depth = depth,
                                     dataEnd = chanEnd,
                                     pixelCount = pixelCount.toInt(),
-                                    limits = limits
+                                    limits = limits,
+                                    cancel = cancel
                                 )
                                 if (decoded != null) {
                                     decodedChannels[spec.channelId] = decoded
@@ -260,7 +401,8 @@ object PsdParser {
                                 height = layerHeight.toInt(),
                                 colorMode = colorMode,
                                 channels = decodedChannels,
-                                palette = indexedPalette
+                                palette = indexedPalette,
+                                cancel = cancel
                             )
                         }
 
@@ -289,7 +431,7 @@ object PsdParser {
 
         // Section 5: Merged Composite Image Data
         val compositeImage = when {
-            reader.remaining >= 2 -> parseCompositeImage(reader, header, indexedPalette, limits)
+            reader.remaining >= 2 -> parseCompositeImage(reader, header, indexedPalette, limits, cancel)
             reader.remaining == 1 -> parseFail(PsdDecodeError.TRUNCATED_DATA, "Truncated PSD composite image data")
             else -> null
         }
@@ -306,7 +448,18 @@ object PsdParser {
      * Parses PSD header, color palette, folder hierarchy, layer metadata, and channel/composite
      * file offsets directly from [file] without reading or decoding layer or composite pixel data.
      */
-    fun parseFile(file: File, limits: PsdDecodeLimits = PsdDecodeLimits()): PsdDocument {
+    fun parseFile(file: File, limits: PsdDecodeLimits = PsdDecodeLimits()): PsdDocument =
+        parseFile(file, limits, PsdDecodeCancellationToken.NONE)
+
+    /**
+     * Parses PSD metadata from [file] with cooperative cancellation. Cancellation throws a
+     * [PsdParseException] with [PsdDecodeError.CANCELLED]; file handles are closed via `use`.
+     */
+    fun parseFile(
+        file: File,
+        limits: PsdDecodeLimits,
+        cancellation: PsdDecodeCancellationToken
+    ): PsdDocument {
         if (!file.exists() || !file.isFile) {
             parseFail(PsdDecodeError.FILE_NOT_FOUND, "PSD file not found: ${file.absolutePath}")
         }
@@ -314,7 +467,7 @@ object PsdParser {
             parseFail(PsdDecodeError.FILE_UNREADABLE, "PSD file is not readable: ${file.absolutePath}")
         }
         return try {
-            parseFileInternal(file, limits)
+            parseFileInternal(file, limits, DecodeCancellation(cancellation))
         } catch (failure: PsdDecodeFailure) {
             throw PsdParseException(failure.error, failure.message ?: failure.error.name, failure)
         } catch (parseException: PsdParseException) {
@@ -328,7 +481,12 @@ object PsdParser {
         }
     }
 
-    private fun parseFileInternal(file: File, limits: PsdDecodeLimits): PsdDocument {
+    private fun parseFileInternal(
+        file: File,
+        limits: PsdDecodeLimits,
+        cancel: DecodeCancellation
+    ): PsdDocument {
+        cancel.check()
         RandomAccessFile(file, "r").use { raf ->
             val reader = PsdFileReader(raf)
 
@@ -409,23 +567,41 @@ object PsdParser {
                             fail(PsdDecodeError.OVERSIZED_LAYER_METADATA, "Layer count $layerCount exceeds limit ${limits.maxLayerRecords}")
                         }
                         val records = ArrayList<ParsedLayerRecord>(layerCount)
+                        val metadataBudget = PsdLayerMetadataBudget(limits)
 
                         for (i in 0 until layerCount) {
+                            cancel.check()
                             if (reader.position + 18L > layerInfoEnd) {
                                 fail(PsdDecodeError.TRUNCATED_DATA, "Layer record $i is truncated")
                             }
-                            records.add(readLayerRecordFromFile(reader, layerInfoEnd, i, limits))
+                            records.add(
+                                readLayerRecordFromFile(
+                                    reader = reader,
+                                    limit = layerInfoEnd,
+                                    fallbackIndex = i,
+                                    limits = limits,
+                                    metadataBudget = metadataBudget,
+                                    cancel = cancel
+                                )
+                            )
                         }
 
-                        val (groupPathByRecordIdx, ancestorVisibleByRecordIdx) = reconstructFolderHierarchy(records)
+                        val (groupPathByRecordIdx, ancestorVisibleByRecordIdx) =
+                            reconstructFolderHierarchy(records, cancel)
 
                         var nextLayerId = 0
                         for ((index, record) in records.withIndex()) {
+                            cancel.check()
                             val hasPixels = record.sectionDividerType !in 1..3 &&
                                 geometrySpan(record.right, record.left) > 0L &&
                                 geometrySpan(record.bottom, record.top) > 0L
+                            metadataBudget.reserveRetainedMetadataBytes(
+                                index,
+                                channelLocationsRetainedEstimate(record.channels.size)
+                            )
                             val channelLocations = ArrayList<PsdChannelLocation>(record.channels.size)
                             for (spec in record.channels) {
+                                cancel.check()
                                 val chanStart = reader.position.toLong()
                                 if (spec.dataLength > layerInfoEnd - chanStart) {
                                     fail(PsdDecodeError.TRUNCATED_DATA, "Layer $index channel ${spec.channelId} length ${spec.dataLength} exceeds layer info section")
@@ -521,11 +697,22 @@ object PsdParser {
         document: PsdDocument,
         layer: PsdLayer,
         limits: PsdDecodeLimits = PsdDecodeLimits()
+    ): PsdDecodeResult<RawImage> =
+        decodeLayerResult(document, layer, limits, PsdDecodeCancellationToken.NONE)
+
+    /**
+     * Decodes a single [layer] from [document]'s source file with cooperative cancellation.
+     */
+    fun decodeLayerResult(
+        document: PsdDocument,
+        layer: PsdLayer,
+        limits: PsdDecodeLimits,
+        cancellation: PsdDecodeCancellationToken
     ): PsdDecodeResult<RawImage> {
         layer.image?.let { return PsdDecodeResult.Success(it) }
         val path = document.sourceFilePath
             ?: return PsdDecodeResult.Failure(PsdDecodeError.FILE_NOT_FOUND, "PSD document has no sourceFilePath")
-        return decodeLayerResult(File(path), document, layer, limits)
+        return decodeLayerResult(File(path), document, layer, limits, cancellation)
     }
 
     /**
@@ -543,9 +730,23 @@ object PsdParser {
         document: PsdDocument,
         layer: PsdLayer,
         limits: PsdDecodeLimits = PsdDecodeLimits()
+    ): PsdDecodeResult<RawImage> =
+        decodeLayerResult(file, document, layer, limits, PsdDecodeCancellationToken.NONE)
+
+    /**
+     * File-backed layer decode with explicit cooperative cancellation. Cancellation returns
+     * [PsdDecodeError.CANCELLED], releases the decode permit and closes the file handle.
+     */
+    fun decodeLayerResult(
+        file: File,
+        document: PsdDocument,
+        layer: PsdLayer,
+        limits: PsdDecodeLimits,
+        cancellation: PsdDecodeCancellationToken
     ): PsdDecodeResult<RawImage> {
         layer.image?.let { return PsdDecodeResult.Success(it) }
-        return decodeWithPermit {
+        return decodeWithPermit(cancellation) { cancel ->
+            cancel.check()
             ensureReadableFile(file, "PSD file")
             val header = validateDocumentHeader(document, limits)
             val width = geometrySpan(layer.right, layer.left)
@@ -586,6 +787,7 @@ object PsdParser {
             val bytesPerSample = bytesPerSampleFor(header.depth)
             val neededPlaneCount = neededChannelIds.size
 
+            val rowBytesLong = checkedMul(width, bytesPerSample.toLong(), "Layer '${layer.name}' row size")
             val estimatedBytes = checkedWorkingBytes(pixelCountLong, neededPlaneCount, bytesPerSample)
             ensureByteBudget(estimatedBytes, limits, "Layer '${layer.name}'")
             if (neededPlaneCount > 0) {
@@ -607,6 +809,7 @@ object PsdParser {
                 val decodedChannels = HashMap<Int, DecodedChannel>(neededChannelIds.size)
 
                 for (channelId in neededChannelIds) {
+                    cancel.check()
                     val location = locationsById[channelId]
                         ?: fail(PsdDecodeError.MISSING_CHANNEL, "Layer '${layer.name}' is missing channel $channelId")
                     validateChannelLocation(location, fileLength, layer.name)
@@ -622,6 +825,18 @@ object PsdParser {
                     if (dataEnd > fileLength) {
                         fail(PsdDecodeError.TRUNCATED_DATA, "Layer channel data extends beyond end of file")
                     }
+                    val compressedAvailable = (dataEnd - reader.position).coerceAtLeast(0L)
+                    val scratch = channelScratchBytes(
+                        compression = compression,
+                        rowBytes = rowBytesLong,
+                        encodedBytes = compressedAvailable,
+                        fileBacked = true
+                    )
+                    ensureByteBudget(
+                        checkedAdd(estimatedBytes, scratch, "Layer '${layer.name}' decode budget"),
+                        limits,
+                        "Layer '${layer.name}'"
+                    )
                     val decoded = decodeLayerChannelFromFile(
                         reader = reader,
                         dataEnd = dataEnd,
@@ -631,7 +846,8 @@ object PsdParser {
                         depth = header.depth,
                         pixelCount = pixelCount,
                         bytesPerSample = bytesPerSample,
-                        limits = limits
+                        limits = limits,
+                        cancel = cancel
                     )
                     decodedChannels[channelId] = decoded
                     reader.seek(dataEnd)
@@ -642,7 +858,8 @@ object PsdParser {
                     height = heightInt,
                     colorMode = colorMode,
                     channels = decodedChannels,
-                    palette = palette
+                    palette = palette,
+                    cancel = cancel
                 )
             }
         }
@@ -669,11 +886,21 @@ object PsdParser {
     fun decodeCompositeResult(
         document: PsdDocument,
         limits: PsdDecodeLimits = PsdDecodeLimits()
+    ): PsdDecodeResult<RawImage> =
+        decodeCompositeResult(document, limits, PsdDecodeCancellationToken.NONE)
+
+    /**
+     * Decodes the flattened composite from [document]'s source file with cooperative cancellation.
+     */
+    fun decodeCompositeResult(
+        document: PsdDocument,
+        limits: PsdDecodeLimits,
+        cancellation: PsdDecodeCancellationToken
     ): PsdDecodeResult<RawImage> {
         document.compositeImage?.let { return PsdDecodeResult.Success(it) }
         val path = document.sourceFilePath
             ?: return PsdDecodeResult.Failure(PsdDecodeError.FILE_NOT_FOUND, "PSD document has no sourceFilePath")
-        return decodeCompositeResult(File(path), document, limits)
+        return decodeCompositeResult(File(path), document, limits, cancellation)
     }
 
     /**
@@ -685,16 +912,29 @@ object PsdParser {
         file: File,
         document: PsdDocument,
         limits: PsdDecodeLimits = PsdDecodeLimits()
+    ): PsdDecodeResult<RawImage> =
+        decodeCompositeResult(file, document, limits, PsdDecodeCancellationToken.NONE)
+
+    /**
+     * File-backed composite decode with explicit cooperative cancellation.
+     */
+    fun decodeCompositeResult(
+        file: File,
+        document: PsdDocument,
+        limits: PsdDecodeLimits,
+        cancellation: PsdDecodeCancellationToken
     ): PsdDecodeResult<RawImage> {
         document.compositeImage?.let { return PsdDecodeResult.Success(it) }
-        return decodeCompositeFileResult(file, document, limits)
+        return decodeCompositeFileResult(file, document, limits, cancellation)
     }
 
     private fun decodeCompositeFileResult(
         file: File,
         document: PsdDocument,
-        limits: PsdDecodeLimits
-    ): PsdDecodeResult<RawImage> = decodeWithPermit {
+        limits: PsdDecodeLimits,
+        cancellation: PsdDecodeCancellationToken
+    ): PsdDecodeResult<RawImage> = decodeWithPermit(cancellation) { cancel ->
+        cancel.check()
         ensureReadableFile(file, "PSD file")
         val header = validateDocumentHeader(document, limits)
         val location = document.compositeLocation
@@ -746,9 +986,13 @@ object PsdParser {
             if (compression == 2 || compression == 3) {
                 val inflatedBytes = checkedMul(header.channels.toLong(), planeBytesLong, "Composite inflated size")
                 val estimatedBytes = checkedAdd(
-                    inflatedBytes,
-                    checkedMul(pixelCountLong, 4L, "Composite output size"),
-                    "Composite decode budget"
+                    checkedAdd(
+                        inflatedBytes,
+                        checkedMul(pixelCountLong, 4L, "Composite output size"),
+                        "Composite decode budget"
+                    ),
+                    STREAM_CHUNK_BYTES + 1L,
+                    "Composite ZIP decode budget"
                 )
                 ensureByteBudget(estimatedBytes, limits, "Composite image")
                 if (sectionDataAvailable <= 0L) {
@@ -762,20 +1006,24 @@ object PsdParser {
                     )
                 }
                 val expectedInflated = checkedIntRange(inflatedBytes, "composite inflated size")
+                cancel.check()
                 val inflated = inflateZipFromFile(
                     reader = reader,
                     dataEnd = endOffset,
                     expectedLength = expectedInflated,
-                    maxCompressedBytes = maxCompressed
+                    maxCompressedBytes = maxCompressed,
+                    cancel = cancel
                 ) ?: fail(PsdDecodeError.DECOMPRESSION_FAILED, "Composite ZIP stream is corrupt, truncated or has an unexpected output size")
                 if (compression == 3) {
                     for (channel in 0 until header.channels) {
+                        cancel.check()
                         undoHorizontalPredictionAt(
                             data = inflated,
                             dataOffset = channel * planeBytes,
                             width = width,
                             height = height,
-                            bytesPerSample = bytesPerSample
+                            bytesPerSample = bytesPerSample,
+                            cancel = cancel
                         )
                     }
                 }
@@ -786,19 +1034,11 @@ object PsdParser {
                 if (alphaIndex != null) {
                     channels[-1] = DecodedChannel(inflated, alphaIndex * planeBytes, bytesPerSample)
                 }
-                return@use assembleDecodedLayerImage(width, height, colorMode, channels, palette)
+                return@use assembleDecodedLayerImage(width, height, colorMode, channels, palette, cancel)
             }
 
-            val estimatedBytes = checkedAdd(
-                checkedMul(
-                    pixelCountLong,
-                    neededPlaneCount.toLong() * bytesPerSample.toLong() + 4L,
-                    "Composite decode budget"
-                ),
-                0L,
-                "Composite decode budget"
-            )
-            ensureByteBudget(estimatedBytes, limits, "Composite image")
+            val rawEstimate = checkedWorkingBytes(pixelCountLong, neededPlaneCount, bytesPerSample)
+            ensureByteBudget(rawEstimate, limits, "Composite image")
 
             val channels = HashMap<Int, DecodedChannel>(neededPlaneCount)
             when (compression) {
@@ -811,10 +1051,11 @@ object PsdParser {
                         fail(PsdDecodeError.INVALID_SECTION_LENGTH, "Composite raw section has ${sectionDataAvailable - rawSectionBytes} unexpected trailing bytes")
                     }
                     for (channel in 0 until header.channels) {
+                        cancel.check()
                         val isColor = channel in colorChannelIndexes
                         val isAlpha = alphaIndex != null && channel == alphaIndex
                         if (isColor || isAlpha) {
-                            val plane = reader.readBytes(planeBytes)
+                            val plane = reader.readBytesChunked(planeBytes, cancel)
                             val channelId = if (isAlpha) -1 else channel
                             channels[channelId] = DecodedChannel(plane, 0, bytesPerSample)
                         } else {
@@ -823,6 +1064,19 @@ object PsdParser {
                     }
                 }
                 1 -> {
+                    val rowBytesLong = checkedMul(widthLong, bytesPerSample.toLong(), "Composite row size")
+                    val rowBytes = checkedIntRange(rowBytesLong, "composite row size")
+                    val maxRowBytes = maxPackBitsRowSize(rowBytes)
+                    val scratch = checkedAdd(
+                        rowBytesLong,
+                        maxRowBytes.toLong(),
+                        "Composite PackBits row buffers"
+                    )
+                    ensureByteBudget(
+                        checkedAdd(rawEstimate, scratch, "Composite PackBits decode budget"),
+                        limits,
+                        "Composite image"
+                    )
                     val totalRowsLong = checkedMul(header.channels.toLong(), heightLong, "Composite PackBits row count")
                     val tableBytesLong = checkedMul(totalRowsLong, 2L, "Composite PackBits row table")
                     if (tableBytesLong > sectionDataAvailable) {
@@ -831,15 +1085,14 @@ object PsdParser {
                     val tableStart = reader.position
                     val dataStart = checkedAddOffset(tableStart, tableBytesLong, "composite PackBits data")
                     var dataPointer = dataStart
-                    val rowBytesLong = checkedMul(widthLong, bytesPerSample.toLong(), "Composite row size")
-                    val rowBytes = checkedIntRange(rowBytesLong, "composite row size")
-                    val maxRowBytes = maxPackBitsRowSize(rowBytes)
                     for (channel in 0 until header.channels) {
+                        cancel.check()
                         val isColor = channel in colorChannelIndexes
                         val isAlpha = alphaIndex != null && channel == alphaIndex
                         val out = if (isColor || isAlpha) ByteArray(pixelCount) else null
                         val rowTableBase = tableStart + channel.toLong() * heightLong * 2L
                         for (y in 0 until height) {
+                            cancel.check()
                             reader.seek(rowTableBase + y.toLong() * 2L)
                             val rowLength = reader.readUInt16()
                             if (rowLength <= 0 || rowLength > maxRowBytes) {
@@ -850,13 +1103,14 @@ object PsdParser {
                             }
                             if (out != null) {
                                 reader.seek(dataPointer)
-                                val compressedRow = reader.readBytes(rowLength)
-                                val decodedRow = decodePackBitsExact(compressedRow, rowBytes)
+                                val compressedRow = reader.readBytesChunked(rowLength, cancel)
+                                val decodedRow = decodePackBitsExact(compressedRow, rowBytes, cancel)
                                     ?: fail(PsdDecodeError.DECOMPRESSION_FAILED, "Composite PackBits row $y of channel $channel is corrupt")
                                 if (bytesPerSample == 1) {
                                     decodedRow.copyInto(out, destinationOffset = y * width)
                                 } else {
                                     for (x in 0 until width) {
+                                        if ((x and ROW_PIXEL_CANCEL_MASK) == 0) cancel.check()
                                         out[y * width + x] = decodedRow[x * 2]
                                     }
                                 }
@@ -875,11 +1129,20 @@ object PsdParser {
                 else -> fail(PsdDecodeError.UNSUPPORTED_COMPRESSION, "Unsupported composite compression $compression")
             }
 
-            assembleDecodedLayerImage(width, height, colorMode, channels, palette)
+            assembleDecodedLayerImage(width, height, colorMode, channels, palette, cancel)
         }
     }
 
-    private fun decodeWithPermit(block: () -> RawImage): PsdDecodeResult<RawImage> {
+    private fun decodeWithPermit(
+        cancellation: PsdDecodeCancellationToken,
+        block: (DecodeCancellation) -> RawImage
+    ): PsdDecodeResult<RawImage> {
+        val cancel = DecodeCancellation(cancellation)
+        try {
+            cancel.check()
+        } catch (cancelled: PsdParseException) {
+            return PsdDecodeResult.Failure(cancelled.error, cancelled.message ?: cancelled.error.name)
+        }
         try {
             decodePermit.acquire()
         } catch (interrupted: InterruptedException) {
@@ -887,9 +1150,14 @@ object PsdParser {
             return PsdDecodeResult.Failure(PsdDecodeError.CONCURRENCY_INTERRUPTED, "PSD decode was interrupted while waiting for the decode permit")
         }
         return try {
-            PsdDecodeResult.Success(block())
+            cancel.check()
+            val value = block(cancel)
+            cancel.check()
+            PsdDecodeResult.Success(value)
         } catch (failure: PsdDecodeFailure) {
             PsdDecodeResult.Failure(failure.error, failure.message ?: failure.error.name)
+        } catch (parse: PsdParseException) {
+            PsdDecodeResult.Failure(parse.error, parse.message ?: parse.error.name)
         } catch (notFound: FileNotFoundException) {
             PsdDecodeResult.Failure(PsdDecodeError.FILE_NOT_FOUND, "PSD file not found: ${notFound.message ?: "unknown path"}")
         } catch (eof: EOFException) {
@@ -1001,12 +1269,14 @@ object PsdParser {
     }
 
     private fun reconstructFolderHierarchy(
-        records: List<ParsedLayerRecord>
+        records: List<ParsedLayerRecord>,
+        cancel: DecodeCancellation
     ): Pair<Array<List<String>>, BooleanArray> {
         val groupPathByRecordIdx = Array<List<String>>(records.size) { emptyList() }
         val ancestorVisibleByRecordIdx = BooleanArray(records.size) { true }
         val folderStack = ArrayDeque<Pair<String, Boolean>>()
         for (idx in records.indices.reversed()) {
+            cancel.check()
             val rec = records[idx]
             when (rec.sectionDividerType) {
                 1, 2 -> folderStack.addLast(rec.name to rec.initiallyVisible)
@@ -1024,20 +1294,29 @@ object PsdParser {
         reader: PsdFileReader,
         limit: Long,
         fallbackIndex: Int,
-        limits: PsdDecodeLimits
+        limits: PsdDecodeLimits,
+        metadataBudget: PsdLayerMetadataBudget,
+        cancel: DecodeCancellation
     ): ParsedLayerRecord {
+        cancel.check()
         val top = reader.readInt32()
         val left = reader.readInt32()
         val bottom = reader.readInt32()
         val right = reader.readInt32()
         val channelCount = reader.readUInt16()
+        metadataBudget.reserveLayerChannels(fallbackIndex, channelCount)
         if (channelCount.toLong() * 6L > limit - reader.position) {
             fail(PsdDecodeError.TRUNCATED_DATA, "Layer $fallbackIndex channel table is truncated")
         }
+        metadataBudget.reserveAggregateMetadataBytes(
+            fallbackIndex,
+            channelTableMetadataEstimate(channelCount)
+        )
 
         val channels = ArrayList<ChannelSpec>(channelCount)
         val seenChannelIds = HashSet<Int>(channelCount)
         for (c in 0 until channelCount) {
+            cancel.check()
             val channelId = reader.readInt16()
             val channelDataLen = reader.readUInt32()
             if (!seenChannelIds.add(channelId)) {
@@ -1066,13 +1345,19 @@ object PsdParser {
         if (extraLenLong > limits.maxLayerExtraBytes.toLong()) {
             fail(PsdDecodeError.OVERSIZED_LAYER_METADATA, "Layer $fallbackIndex extra data length $extraLenLong exceeds limit ${limits.maxLayerExtraBytes}")
         }
+        metadataBudget.reserveAggregateMetadataBytes(fallbackIndex, extraLenLong)
         val extraEnd = checkedAddOffset(reader.position, extraLenLong, "layer $fallbackIndex extra data")
         val (layerName, sectionDividerType) = if (extraLenLong > 0L) {
-            val extraBytes = reader.readBytes(extraLenLong.toInt())
-            parseLayerExtraData(extraBytes, fallbackIndex)
+            val extraBytes = reader.readBytesChunked(extraLenLong.toInt(), cancel)
+            cancel.check()
+            parseLayerExtraData(extraBytes, fallbackIndex, cancel)
         } else {
             "Layer ${fallbackIndex + 1}" to 0
         }
+        metadataBudget.reserveRetainedMetadataBytes(
+            fallbackIndex,
+            retainedRecordMetadataEstimate(channelCount, layerName)
+        )
         reader.seek(extraEnd)
 
         val initiallyVisible = (flags and 0x02) == 0
@@ -1094,20 +1379,29 @@ object PsdParser {
         reader: ByteReader,
         limit: Int,
         fallbackIndex: Int,
-        limits: PsdDecodeLimits
+        limits: PsdDecodeLimits,
+        metadataBudget: PsdLayerMetadataBudget,
+        cancel: DecodeCancellation
     ): ParsedLayerRecord {
+        cancel.check()
         val top = reader.readInt32()
         val left = reader.readInt32()
         val bottom = reader.readInt32()
         val right = reader.readInt32()
         val channelCount = reader.readUInt16()
+        metadataBudget.reserveLayerChannels(fallbackIndex, channelCount)
         if (channelCount.toLong() * 6L > (limit - reader.position).toLong()) {
             fail(PsdDecodeError.TRUNCATED_DATA, "Layer $fallbackIndex channel table is truncated")
         }
+        metadataBudget.reserveAggregateMetadataBytes(
+            fallbackIndex,
+            channelTableMetadataEstimate(channelCount)
+        )
 
         val channels = ArrayList<ChannelSpec>(channelCount)
         val seenChannelIds = HashSet<Int>(channelCount)
         for (c in 0 until channelCount) {
+            cancel.check()
             val channelId = reader.readInt16()
             val channelDataLen = reader.readUInt32().toLong() and 0xFFFFFFFFL
             if (!seenChannelIds.add(channelId)) {
@@ -1136,13 +1430,19 @@ object PsdParser {
         if (extraLenLong > limits.maxLayerExtraBytes.toLong()) {
             fail(PsdDecodeError.OVERSIZED_LAYER_METADATA, "Layer $fallbackIndex extra data length $extraLenLong exceeds limit ${limits.maxLayerExtraBytes}")
         }
+        metadataBudget.reserveAggregateMetadataBytes(fallbackIndex, extraLenLong)
         val extraEnd = checkedAddOffset(reader.position.toLong(), extraLenLong, "layer $fallbackIndex extra data")
         val (layerName, sectionDividerType) = if (extraLenLong > 0L) {
-            val extraBytes = reader.readBytes(extraLenLong.toInt())
-            parseLayerExtraData(extraBytes, fallbackIndex)
+            val extraBytes = reader.readBytesChunked(extraLenLong.toInt(), cancel)
+            cancel.check()
+            parseLayerExtraData(extraBytes, fallbackIndex, cancel)
         } else {
             "Layer ${fallbackIndex + 1}" to 0
         }
+        metadataBudget.reserveRetainedMetadataBytes(
+            fallbackIndex,
+            retainedRecordMetadataEstimate(channelCount, layerName)
+        )
         if (extraEnd > Int.MAX_VALUE.toLong()) {
             fail(PsdDecodeError.OVERSIZED_LAYER_METADATA, "Layer $fallbackIndex extra data exceeds supported range")
         }
@@ -1163,7 +1463,12 @@ object PsdParser {
         )
     }
 
-    private fun parseLayerExtraData(extraBytes: ByteArray, fallbackIndex: Int): Pair<String, Int> {
+    private fun parseLayerExtraData(
+        extraBytes: ByteArray,
+        fallbackIndex: Int,
+        cancel: DecodeCancellation
+    ): Pair<String, Int> {
+        cancel.check()
         if (extraBytes.size < 12) {
             fail(PsdDecodeError.INVALID_LAYER_RECORD, "Layer $fallbackIndex extra data is truncated (${extraBytes.size} bytes)")
         }
@@ -1212,6 +1517,7 @@ object PsdParser {
 
         // Additional Layer Information blocks (Unicode name and folder divider markers)
         while (reader.position + 12 <= extraEnd) {
+            cancel.check()
             val sig = reader.readAscii(4)
             if (sig != "8BIM" && sig != "8B64") break
             val key = reader.readAscii(4)
@@ -1302,24 +1608,80 @@ object PsdParser {
         }
 
         fun readInto(dst: ByteArray, length: Int) {
-            if (length < 0 || length > dst.size) {
-                fail(PsdDecodeError.INVALID_SECTION_LENGTH, "Invalid readInto length $length for buffer ${dst.size}")
+            readInto(dst, 0, length)
+        }
+
+        fun readInto(dst: ByteArray, dstOffset: Int, length: Int) {
+            if (length < 0 || dstOffset < 0 || dstOffset > dst.size - length) {
+                fail(PsdDecodeError.INVALID_SECTION_LENGTH, "Invalid readInto offset $dstOffset length $length for buffer ${dst.size}")
             }
             if (remaining < length.toLong()) {
                 fail(PsdDecodeError.TRUNCATED_DATA, "Unexpected EOF reading $length bytes at $position (remaining=$remaining)")
             }
-            if (length > 0) raf.readFully(dst, 0, length)
+            if (length > 0) raf.readFully(dst, dstOffset, length)
         }
 
         fun readAscii(length: Int): String = String(readBytes(length), StandardCharsets.US_ASCII)
     }
 
+    private fun ByteReader.readBytesChunked(length: Int, cancel: DecodeCancellation): ByteArray {
+        if (length < 0 || remaining < length) {
+            fail(
+                PsdDecodeError.TRUNCATED_DATA,
+                "Unexpected EOF reading $length bytes at $position (remaining=$remaining)"
+            )
+        }
+        val out = ByteArray(length)
+        var offset = 0
+        while (offset < length) {
+            cancel.check()
+            val chunk = minOf(STREAM_CHUNK_BYTES, length - offset)
+            readInto(out, offset, chunk)
+            offset += chunk
+        }
+        return out
+    }
+
+    private fun PsdFileReader.readBytesChunked(length: Int, cancel: DecodeCancellation): ByteArray {
+        if (length < 0 || remaining < length.toLong()) {
+            fail(
+                PsdDecodeError.TRUNCATED_DATA,
+                "Unexpected EOF reading $length bytes at $position (remaining=$remaining)"
+            )
+        }
+        val out = ByteArray(length)
+        var offset = 0
+        while (offset < length) {
+            cancel.check()
+            val chunk = minOf(STREAM_CHUNK_BYTES, length - offset)
+            readInto(out, offset, chunk)
+            offset += chunk
+        }
+        return out
+    }
+
+    private fun channelTableMetadataEstimate(channelCount: Int): Long {
+        val perChannel = CHANNEL_SPEC_RETAINED_BYTES + CHANNEL_TABLE_SCRATCH_BYTES_PER_CHANNEL
+        return LAYER_RECORD_RETAINED_BASE_BYTES + channelCount.toLong() * perChannel
+    }
+
+    private fun retainedRecordMetadataEstimate(channelCount: Int, layerName: String): Long {
+        val channels = channelCount.toLong() * CHANNEL_SPEC_RETAINED_BYTES
+        val name = layerName.length.toLong() * 2L + LAYER_NAME_RETAINED_OVERHEAD_BYTES
+        return LAYER_RECORD_RETAINED_BASE_BYTES + channels + name
+    }
+
+    private fun channelLocationsRetainedEstimate(channelCount: Int): Long =
+        channelCount.toLong() * CHANNEL_LOCATION_RETAINED_BYTES
+
     private fun parseCompositeImage(
         reader: ByteReader,
         header: PsdHeader,
         indexedPalette: ByteArray?,
-        limits: PsdDecodeLimits
+        limits: PsdDecodeLimits,
+        cancel: DecodeCancellation
     ): RawImage? {
+        cancel.check()
         if (reader.remaining < 2) return null
         val compression = reader.readUInt16()
         if (compression !in 0..3) return null
@@ -1334,7 +1696,7 @@ object PsdParser {
         val pixelCount = checkedIntRange(pixelCountLong, "composite pixel count")
 
         // Guard the eager parser too; the file-backed path applies the same budget.
-        val estimated = try {
+        val baseEstimate = try {
             checkedAdd(
                 checkedMul(channelCount.toLong(), planeBytesLong, "Composite decode budget"),
                 checkedMul(pixelCountLong, 4L, "Composite decode budget"),
@@ -1343,7 +1705,7 @@ object PsdParser {
         } catch (_: PsdDecodeFailure) {
             return null
         }
-        if (estimated > limits.maxDecodedBytes) return null
+        if (baseEstimate > limits.maxDecodedBytes) return null
 
         val planes = arrayOfNulls<DecodedChannel>(channelCount)
         when (compression) {
@@ -1351,35 +1713,46 @@ object PsdParser {
                 val rawSectionBytes = channelCount.toLong() * planeBytesLong
                 if (reader.remaining.toLong() != rawSectionBytes) return null
                 for (c in 0 until channelCount) {
-                    val raw = reader.readBytes(planeBytes)
+                    cancel.check()
+                    val raw = reader.readBytesChunked(planeBytes, cancel)
                     planes[c] = DecodedChannel(raw, 0, bytesPerSample)
                 }
             }
             1 -> {
                 val totalRowsLong = channelCount.toLong() * height.toLong()
                 if (totalRowsLong > Int.MAX_VALUE.toLong() || reader.remaining.toLong() < totalRowsLong * 2L) return null
+                val rowBytesLong = width.toLong() * bytesPerSample.toLong()
+                if (rowBytesLong > Int.MAX_VALUE.toLong()) return null
+                val rowBytes = rowBytesLong.toInt()
+                val maxRowBytes = maxPackBitsRowSize(rowBytes)
                 val rowTableBytesLong = totalRowsLong * 4L
+                val rowScratch = rowBytesLong + maxRowBytes.toLong()
                 val eagerWithRowTable = try {
-                    checkedAdd(estimated, rowTableBytesLong, "Composite PackBits budget")
+                    checkedAdd(
+                        checkedAdd(baseEstimate, rowTableBytesLong, "Composite PackBits budget"),
+                        rowScratch,
+                        "Composite PackBits budget"
+                    )
                 } catch (_: PsdDecodeFailure) {
                     return null
                 }
                 if (eagerWithRowTable > limits.maxDecodedBytes) return null
                 val totalRows = totalRowsLong.toInt()
                 val rowLengths = IntArray(totalRows) { reader.readUInt16() }
-                val rowBytes = width * bytesPerSample
-                val maxRowBytes = maxPackBitsRowSize(rowBytes)
                 for (c in 0 until channelCount) {
+                    cancel.check()
                     val channelOut = ByteArray(pixelCount)
                     for (y in 0 until height) {
+                        cancel.check()
                         val compressedLen = rowLengths[c * height + y]
                         if (compressedLen <= 0 || compressedLen > maxRowBytes || compressedLen > reader.remaining) return null
-                        val compressed = reader.readBytes(compressedLen)
-                        val decodedRow = decodePackBitsExact(compressed, rowBytes) ?: return null
+                        val compressed = reader.readBytesChunked(compressedLen, cancel)
+                        val decodedRow = decodePackBitsExact(compressed, rowBytes, cancel) ?: return null
                         if (bytesPerSample == 1) {
                             decodedRow.copyInto(channelOut, destinationOffset = y * width, startIndex = 0, endIndex = width)
                         } else {
                             for (x in 0 until width) {
+                                if ((x and ROW_PIXEL_CANCEL_MASK) == 0) cancel.check()
                                 channelOut[y * width + x] = decodedRow[x * 2]
                             }
                         }
@@ -1392,17 +1765,37 @@ object PsdParser {
                 val expectedTotalLong = checkedMul(channelCount.toLong(), planeBytesLong, "Composite inflated size")
                 if (expectedTotalLong > Int.MAX_VALUE.toLong() - 8L) return null
                 val expectedTotal = expectedTotalLong.toInt()
-                if (reader.remaining.toLong() > maxOf(1024L * 1024L, expectedTotalLong * 2L + 64L * 1024L) ||
-                    reader.remaining.toLong() > limits.maxCompositeSectionBytes.toLong()
+                val compressedLong = reader.remaining.toLong()
+                if (compressedLong > maxOf(1024L * 1024L, expectedTotalLong * 2L + 64L * 1024L) ||
+                    compressedLong > limits.maxCompositeSectionBytes.toLong()
                 ) {
                     return null
                 }
-                val compressed = reader.readBytes(reader.remaining)
-                val inflated = inflateZip(compressed, expectedTotal) ?: return null
+                val zipEstimate = try {
+                    checkedAdd(
+                        baseEstimate,
+                        checkedAdd(compressedLong, 1L, "Composite ZIP decode budget"),
+                        "Composite ZIP decode budget"
+                    )
+                } catch (_: PsdDecodeFailure) {
+                    return null
+                }
+                if (zipEstimate > limits.maxDecodedBytes) return null
+                cancel.check()
+                val compressed = reader.readBytesChunked(reader.remaining, cancel)
+                val inflated = inflateZip(compressed, expectedTotal, cancel) ?: return null
                 val planeBytesInt = planeBytesLong.toInt()
                 for (c in 0 until channelCount) {
+                    cancel.check()
                     if (compression == 3) {
-                        undoHorizontalPredictionAt(inflated, c * planeBytesInt, width, height, bytesPerSample)
+                        undoHorizontalPredictionAt(
+                            data = inflated,
+                            dataOffset = c * planeBytesInt,
+                            width = width,
+                            height = height,
+                            bytesPerSample = bytesPerSample,
+                            cancel = cancel
+                        )
                     }
                     planes[c] = DecodedChannel(inflated, c * planeBytesInt, bytesPerSample)
                 }
@@ -1427,7 +1820,7 @@ object PsdParser {
                 }
                 else -> return null
             }
-            assembleDecodedLayerImage(width, height, header.colorMode, channelMap, indexedPalette)
+            assembleDecodedLayerImage(width, height, header.colorMode, channelMap, indexedPalette, cancel)
         } catch (_: PsdDecodeFailure) {
             null
         }
@@ -1441,8 +1834,10 @@ object PsdParser {
         depth: Int,
         dataEnd: Int,
         pixelCount: Int,
-        limits: PsdDecodeLimits
+        limits: PsdDecodeLimits,
+        cancel: DecodeCancellation
     ): DecodedChannel? {
+        cancel.check()
         val bytesPerSample = bytesPerSampleFor(depth)
         val rowBytesLong = width.toLong() * bytesPerSample.toLong()
         if (rowBytesLong > Int.MAX_VALUE.toLong()) return null
@@ -1455,7 +1850,7 @@ object PsdParser {
                 val needed = expectedBytesLong.toInt()
                 val avail = (dataEnd - reader.position).coerceAtLeast(0)
                 if (avail != needed) return null
-                val raw = reader.readBytes(needed)
+                val raw = reader.readBytesChunked(needed, cancel)
                 DecodedChannel(raw, 0, bytesPerSample)
             }
             1 -> {
@@ -1466,18 +1861,22 @@ object PsdParser {
                 var dataPointer = tableStart + tableBytes.toInt()
                 val maxRowBytes = maxPackBitsRowSize(rowBytes)
                 for (y in 0 until height) {
+                    cancel.check()
                     reader.seek(tableStart + y * 2)
                     val len = reader.readUInt16()
                     if (len <= 0 || len > maxRowBytes) return null
                     if (len > dataEnd - dataPointer) return null
                     reader.seek(dataPointer)
-                    val compressed = reader.readBytes(len)
+                    val compressed = reader.readBytesChunked(len, cancel)
                     dataPointer += len
-                    val row = decodePackBitsExact(compressed, rowBytes) ?: return null
+                    val row = decodePackBitsExact(compressed, rowBytes, cancel) ?: return null
                     if (bytesPerSample == 1) {
                         row.copyInto(out, destinationOffset = y * width, startIndex = 0, endIndex = width)
                     } else {
-                        for (x in 0 until width) out[y * width + x] = row[x * 2]
+                        for (x in 0 until width) {
+                            if ((x and ROW_PIXEL_CANCEL_MASK) == 0) cancel.check()
+                            out[y * width + x] = row[x * 2]
+                        }
                     }
                 }
                 if (dataPointer != dataEnd) return null
@@ -1489,8 +1888,9 @@ object PsdParser {
                 val expectedBytes = expectedBytesLong.toInt()
                 val maxCompressed = maxOf(1024L, expectedBytesLong * 2L + 64L * 1024L)
                 if (avail.toLong() > maxCompressed || avail.toLong() > limits.maxChannelSectionBytes.toLong()) return null
-                val inflated = inflateZip(reader.readBytes(avail), expectedBytes) ?: return null
-                if (compression == 3) undoHorizontalPrediction(inflated, width, height, bytesPerSample)
+                val compressed = reader.readBytesChunked(avail, cancel)
+                val inflated = inflateZip(compressed, expectedBytes, cancel) ?: return null
+                if (compression == 3) undoHorizontalPredictionAt(inflated, 0, width, height, bytesPerSample, cancel)
                 DecodedChannel(inflated, 0, bytesPerSample)
             }
             else -> null
@@ -1506,8 +1906,10 @@ object PsdParser {
         depth: Int,
         pixelCount: Int,
         bytesPerSample: Int,
-        limits: PsdDecodeLimits
+        limits: PsdDecodeLimits,
+        cancel: DecodeCancellation
     ): DecodedChannel {
+        cancel.check()
         val rowBytesLong = checkedMul(width.toLong(), bytesPerSample.toLong(), "layer row size")
         if (rowBytesLong > Int.MAX_VALUE.toLong()) {
             fail(PsdDecodeError.ALLOCATION_BUDGET_EXCEEDED, "Layer row size exceeds JVM array size")
@@ -1531,7 +1933,7 @@ object PsdParser {
                         "Layer raw channel has ${available - needed} unexpected trailing bytes"
                     )
                 }
-                val raw = reader.readBytes(expectedBytesLong.toInt())
+                val raw = reader.readBytesChunked(expectedBytesLong.toInt(), cancel)
                 DecodedChannel(raw, 0, bytesPerSample)
             }
             1 -> {
@@ -1544,6 +1946,7 @@ object PsdParser {
                 val out = ByteArray(pixelCount)
                 val maxRowBytes = maxPackBitsRowSize(rowBytes)
                 for (y in 0 until height) {
+                    cancel.check()
                     reader.seek(tableStart + y.toLong() * 2L)
                     val len = reader.readUInt16()
                     if (len <= 0 || len > maxRowBytes) {
@@ -1553,14 +1956,17 @@ object PsdParser {
                         fail(PsdDecodeError.TRUNCATED_DATA, "Layer PackBits row $y extends beyond channel data")
                     }
                     reader.seek(dataPointer)
-                    val compressed = reader.readBytes(len)
+                    val compressed = reader.readBytesChunked(len, cancel)
                     dataPointer += len.toLong()
-                    val row = decodePackBitsExact(compressed, rowBytes)
+                    val row = decodePackBitsExact(compressed, rowBytes, cancel)
                         ?: fail(PsdDecodeError.DECOMPRESSION_FAILED, "Layer PackBits row $y is corrupt or has an unexpected output size")
                     if (bytesPerSample == 1) {
                         row.copyInto(out, destinationOffset = y * width, startIndex = 0, endIndex = width)
                     } else {
-                        for (x in 0 until width) out[y * width + x] = row[x * 2]
+                        for (x in 0 until width) {
+                            if ((x and ROW_PIXEL_CANCEL_MASK) == 0) cancel.check()
+                            out[y * width + x] = row[x * 2]
+                        }
                     }
                 }
                 if (dataPointer != dataEnd) {
@@ -1584,16 +1990,30 @@ object PsdParser {
                         "Layer ZIP channel section $compressedAvailable exceeds allowed size ${minOf(maxCompressed, limits.maxChannelSectionBytes.toLong())}"
                     )
                 }
-                val inflated = inflateZipFromFile(reader, dataEnd, expectedBytes, maxCompressed)
+                val inflated = inflateZipFromFile(reader, dataEnd, expectedBytes, maxCompressed, cancel)
                     ?: fail(PsdDecodeError.DECOMPRESSION_FAILED, "Layer ZIP stream is corrupt, truncated or has an unexpected output size")
-                if (compression == 3) undoHorizontalPrediction(inflated, width, height, bytesPerSample)
+                if (compression == 3) undoHorizontalPredictionAt(inflated, 0, width, height, bytesPerSample, cancel)
                 DecodedChannel(inflated, 0, bytesPerSample)
             }
             else -> fail(PsdDecodeError.UNSUPPORTED_COMPRESSION, "Unsupported layer channel compression $compression")
         }
     }
 
-    internal fun inflateZip(compressed: ByteArray, expectedLength: Int): ByteArray? {
+    internal fun inflateZip(compressed: ByteArray, expectedLength: Int): ByteArray? =
+        inflateZip(compressed, expectedLength, PsdDecodeCancellationToken.NONE)
+
+    internal fun inflateZip(
+        compressed: ByteArray,
+        expectedLength: Int,
+        cancellation: PsdDecodeCancellationToken
+    ): ByteArray? = inflateZip(compressed, expectedLength, DecodeCancellation(cancellation))
+
+    private fun inflateZip(
+        compressed: ByteArray,
+        expectedLength: Int,
+        cancel: DecodeCancellation
+    ): ByteArray? {
+        cancel.check()
         if (compressed.isEmpty() || expectedLength <= 0) return null
         val out = ByteArray(expectedLength)
         val inflater = Inflater()
@@ -1602,8 +2022,10 @@ object PsdParser {
             inflater.setInput(compressed)
             var total = 0
             while (!inflater.finished()) {
+                cancel.check()
                 val produced = if (total < expectedLength) {
-                    inflater.inflate(out, total, expectedLength - total)
+                    val chunk = minOf(STREAM_CHUNK_BYTES, expectedLength - total)
+                    inflater.inflate(out, total, chunk)
                 } else {
                     inflater.inflate(probe, 0, 1)
                 }
@@ -1628,19 +2050,22 @@ object PsdParser {
         reader: PsdFileReader,
         dataEnd: Long,
         expectedLength: Int,
-        maxCompressedBytes: Long
+        maxCompressedBytes: Long,
+        cancel: DecodeCancellation
     ): ByteArray? {
+        cancel.check()
         val startPos = reader.position
         val compressedAvailable = dataEnd - startPos
         if (expectedLength <= 0 || compressedAvailable <= 0L || compressedAvailable > maxCompressedBytes) return null
         val out = ByteArray(expectedLength)
         val inflater = Inflater()
-        val input = ByteArray(64 * 1024)
+        val input = ByteArray(STREAM_CHUNK_BYTES)
         val probe = ByteArray(1)
         var remaining = compressedAvailable
         var total = 0
         return try {
             while (!inflater.finished()) {
+                cancel.check()
                 if (inflater.needsInput()) {
                     if (remaining <= 0L) return null
                     val toRead = minOf(input.size.toLong(), remaining).toInt()
@@ -1650,7 +2075,8 @@ object PsdParser {
                 }
                 if (inflater.needsDictionary()) return null
                 val produced = if (total < expectedLength) {
-                    inflater.inflate(out, total, expectedLength - total)
+                    val chunk = minOf(STREAM_CHUNK_BYTES, expectedLength - total)
+                    inflater.inflate(out, total, chunk)
                 } else {
                     inflater.inflate(probe, 0, 1)
                 }
@@ -1681,7 +2107,31 @@ object PsdParser {
         height: Int,
         bytesPerSample: Int
     ) {
-        undoHorizontalPredictionAt(data, 0, width, height, bytesPerSample)
+        undoHorizontalPredictionAt(
+            data,
+            0,
+            width,
+            height,
+            bytesPerSample,
+            DecodeCancellation(PsdDecodeCancellationToken.NONE)
+        )
+    }
+
+    internal fun undoHorizontalPrediction(
+        data: ByteArray,
+        width: Int,
+        height: Int,
+        bytesPerSample: Int,
+        cancellation: PsdDecodeCancellationToken
+    ) {
+        undoHorizontalPredictionAt(
+            data,
+            0,
+            width,
+            height,
+            bytesPerSample,
+            DecodeCancellation(cancellation)
+        )
     }
 
     private fun undoHorizontalPredictionAt(
@@ -1689,14 +2139,18 @@ object PsdParser {
         dataOffset: Int,
         width: Int,
         height: Int,
-        bytesPerSample: Int
+        bytesPerSample: Int,
+        cancel: DecodeCancellation
     ) {
+        cancel.check()
         if (dataOffset < 0 || dataOffset > data.size) return
         if (bytesPerSample == 1) {
             for (y in 0 until height) {
+                cancel.check()
                 val rowStart = dataOffset + y * width
                 var acc = 0
                 for (x in 0 until width) {
+                    if ((x and ROW_PIXEL_CANCEL_MASK) == 0) cancel.check()
                     val idx = rowStart + x
                     if (idx >= data.size) return
                     acc = (acc + (data[idx].toInt() and 0xFF)) and 0xFF
@@ -1707,9 +2161,11 @@ object PsdParser {
             // 16-bit big-endian horizontal prediction
             val rowBytes = width * 2
             for (y in 0 until height) {
+                cancel.check()
                 val rowStart = dataOffset + y * rowBytes
                 var acc = 0
                 for (x in 0 until width) {
+                    if ((x and ROW_PIXEL_CANCEL_MASK) == 0) cancel.check()
                     val idx = rowStart + x * 2
                     if (idx + 1 >= data.size) return
                     val delta = ((data[idx].toInt() and 0xFF) shl 8) or (data[idx + 1].toInt() and 0xFF)
@@ -1721,12 +2177,22 @@ object PsdParser {
         }
     }
 
-    internal fun decodePackBits(src: ByteArray, expectedLength: Int): ByteArray {
+    internal fun decodePackBits(src: ByteArray, expectedLength: Int): ByteArray =
+        decodePackBits(src, expectedLength, PsdDecodeCancellationToken.NONE)
+
+    internal fun decodePackBits(
+        src: ByteArray,
+        expectedLength: Int,
+        cancellation: PsdDecodeCancellationToken
+    ): ByteArray {
+        val cancel = DecodeCancellation(cancellation)
+        cancel.check()
         val out = ByteArray(expectedLength)
         var srcIdx = 0
         var dstIdx = 0
 
         while (srcIdx < src.size && dstIdx < expectedLength) {
+            cancel.check()
             val header = src[srcIdx++].toInt() // signed -128..127
             when {
                 header in 0..127 -> {
@@ -1753,12 +2219,18 @@ object PsdParser {
         return out
     }
 
-    private fun decodePackBitsExact(src: ByteArray, expectedLength: Int): ByteArray? {
+    private fun decodePackBitsExact(
+        src: ByteArray,
+        expectedLength: Int,
+        cancel: DecodeCancellation
+    ): ByteArray? {
+        cancel.check()
         if (expectedLength < 0) return null
         val out = ByteArray(expectedLength)
         var srcIdx = 0
         var dstIdx = 0
         while (srcIdx < src.size) {
+            cancel.check()
             val header = src[srcIdx++].toInt()
             when {
                 header in 0..127 -> {
@@ -1782,8 +2254,15 @@ object PsdParser {
                 }
             }
         }
+        cancel.check()
         return if (dstIdx == expectedLength) out else null
     }
+
+    internal fun decodePackBitsExact(
+        src: ByteArray,
+        expectedLength: Int,
+        cancellation: PsdDecodeCancellationToken
+    ): ByteArray? = decodePackBitsExact(src, expectedLength, DecodeCancellation(cancellation))
 
     private fun maxPackBitsRowSize(rowBytes: Int): Int {
         val max = rowBytes.toLong() + (rowBytes.toLong() + 127L) / 128L + 16L
@@ -1795,8 +2274,10 @@ object PsdParser {
         height: Int,
         colorMode: PsdColorMode,
         channels: Map<Int, DecodedChannel>,
-        palette: ByteArray?
+        palette: ByteArray?,
+        cancel: DecodeCancellation
     ): RawImage {
+        cancel.check()
         val pixels = IntArray(width * height)
         val alphaPlane = channels[-1]
 
@@ -1804,6 +2285,7 @@ object PsdParser {
             PsdColorMode.GRAYSCALE -> {
                 val grayPlane = channels[0] ?: fail(PsdDecodeError.MISSING_CHANNEL, "Grayscale layer is missing channel 0")
                 for (i in pixels.indices) {
+                    if ((i and PIXEL_CANCEL_MASK) == 0) cancel.check()
                     val g = grayPlane.sample(i)
                     val a = alphaPlane?.sample(i) ?: 255
                     pixels[i] = (a shl 24) or (g shl 16) or (g shl 8) or g
@@ -1814,6 +2296,7 @@ object PsdParser {
                 val pal = palette ?: fail(PsdDecodeError.INVALID_PALETTE, "Indexed layer has no palette")
                 if (pal.size < 768) fail(PsdDecodeError.INVALID_PALETTE, "Indexed palette is too small (${pal.size} bytes)")
                 for (i in pixels.indices) {
+                    if ((i and PIXEL_CANCEL_MASK) == 0) cancel.check()
                     val index = indexPlane.sample(i)
                     val r = pal[index].toInt() and 0xFF
                     val g = pal[256 + index].toInt() and 0xFF
@@ -1828,6 +2311,7 @@ object PsdParser {
                 val yPlane = channels[2] ?: fail(PsdDecodeError.MISSING_CHANNEL, "CMYK layer is missing channel 2")
                 val kPlane = channels[3] ?: fail(PsdDecodeError.MISSING_CHANNEL, "CMYK layer is missing channel 3")
                 for (i in pixels.indices) {
+                    if ((i and PIXEL_CANCEL_MASK) == 0) cancel.check()
                     val c = cPlane.sample(i) / 255f
                     val m = mPlane.sample(i) / 255f
                     val y = yPlane.sample(i) / 255f
@@ -1845,6 +2329,7 @@ object PsdParser {
                 val gPlane = channels[1] ?: fail(PsdDecodeError.MISSING_CHANNEL, "RGB layer is missing channel 1")
                 val bPlane = channels[2] ?: fail(PsdDecodeError.MISSING_CHANNEL, "RGB layer is missing channel 2")
                 for (i in pixels.indices) {
+                    if ((i and PIXEL_CANCEL_MASK) == 0) cancel.check()
                     val r = rPlane.sample(i)
                     val g = gPlane.sample(i)
                     val b = bPlane.sample(i)
@@ -1910,18 +2395,23 @@ object PsdParser {
         return checkedMul(pixelCount, bytesPerPixel, "Decode working set")
     }
 
-    private fun ensureDecodeBudget(
-        pixelCount: Long,
-        planeCount: Int,
-        depth: Int,
-        limits: PsdDecodeLimits,
-        context: String
-    ) {
-        ensureByteBudget(
-            checkedWorkingBytes(pixelCount, planeCount, bytesPerSampleFor(depth)),
-            limits,
-            context
-        )
+    private fun channelScratchBytes(
+        compression: Int,
+        rowBytes: Long,
+        encodedBytes: Long,
+        fileBacked: Boolean
+    ): Long = when (compression) {
+        1 -> {
+            val rowBytesInt = if (rowBytes > Int.MAX_VALUE.toLong()) Int.MAX_VALUE else rowBytes.toInt()
+            val maxRow = maxPackBitsRowSize(rowBytesInt).toLong()
+            checkedAdd(rowBytes, maxRow, "PackBits row scratch")
+        }
+        2, 3 -> if (fileBacked) {
+            STREAM_CHUNK_BYTES.toLong() + 1L
+        } else {
+            checkedAdd(encodedBytes, 1L, "ZIP compressed buffer")
+        }
+        else -> 0L
     }
 
     private fun ensureByteBudget(estimatedBytes: Long, limits: PsdDecodeLimits, context: String) {

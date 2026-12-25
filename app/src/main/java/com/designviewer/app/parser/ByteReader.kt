@@ -67,6 +67,15 @@ class ByteReader(private val data: ByteArray) {
         return slice
     }
 
+    /** Copies [length] bytes into [dst] at [offset] and advances the position. */
+    fun readInto(dst: ByteArray, offset: Int, length: Int) {
+        require(offset >= 0 && length >= 0 && offset <= dst.size - length && remaining >= length) {
+            "Invalid readInto(offset=$offset, length=$length) at $position (remaining=$remaining, size=$size)"
+        }
+        System.arraycopy(data, position, dst, offset, length)
+        position += length
+    }
+
     fun readAscii(length: Int): String {
         return String(readBytes(length), StandardCharsets.US_ASCII)
     }

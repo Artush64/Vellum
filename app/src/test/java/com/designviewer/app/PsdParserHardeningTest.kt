@@ -6,11 +6,14 @@ import com.designviewer.app.model.PsdCompositeLocation
 import com.designviewer.app.model.PsdDocument
 import com.designviewer.app.model.PsdHeader
 import com.designviewer.app.model.PsdLayer
+import com.designviewer.app.parser.PsdDecodeCancellationToken
 import com.designviewer.app.parser.PsdDecodeError
 import com.designviewer.app.parser.PsdDecodeLimits
 import com.designviewer.app.parser.PsdDecodeResult
+import com.designviewer.app.parser.PsdLayerMetadataBudget
 import com.designviewer.app.parser.PsdParseException
 import com.designviewer.app.parser.PsdParser
+import com.designviewer.app.parser.RawImage
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,7 +29,9 @@ import java.io.DataOutputStream
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Callable
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.zip.Deflater
 
 private data class TestChannel(
@@ -52,6 +57,37 @@ private data class TestLayer(
     val extraOverride: ByteArray? = null,
     val blendSignatureOverride: String? = null
 )
+
+private class CountingPsdToken : PsdDecodeCancellationToken {
+    var calls: Int = 0
+        private set
+
+    override fun isCancelled(): Boolean {
+        calls++
+        return false
+    }
+}
+
+private class CancelAtPsdToken(private val cancelAt: Int) : PsdDecodeCancellationToken {
+    var calls: Int = 0
+        private set
+
+    override fun isCancelled(): Boolean {
+        calls++
+        return calls >= cancelAt
+    }
+}
+
+private class InterruptAtPsdToken(private val interruptAt: Int) : PsdDecodeCancellationToken {
+    var calls: Int = 0
+        private set
+
+    override fun isCancelled(): Boolean {
+        calls++
+        if (calls == interruptAt) Thread.currentThread().interrupt()
+        return false
+    }
+}
 
 class PsdParserHardeningTest {
 
@@ -1173,6 +1209,831 @@ class PsdParserHardeningTest {
             pool.shutdown()
         }
         assertTrue(file.delete())
+    }
+
+    @Test
+    fun metadataBudgetRejectsExcessiveChannelCountBeforeAllocatingOnAllLayerKinds() {
+        val tooManyChannels = (0 until 65).map { TestChannel(id = it) }
+        val cases = listOf(
+            "normal" to TestLayer(
+                name = "Normal", top = 0, left = 0, bottom = 2, right = 2,
+                channels = tooManyChannels
+            ),
+            "zero_area" to TestLayer(
+                name = "Zero", top = 0, left = 0, bottom = 0, right = 0,
+                channels = tooManyChannels
+            ),
+            "divider" to TestLayer(
+                name = "Divider", top = 0, left = 0, bottom = 0, right = 0,
+                channels = tooManyChannels, divider = 1
+            )
+        )
+        for ((kind, layer) in cases) {
+            val bytes = buildPsd(
+                width = 2, height = 2, channels = 3, colorMode = PsdColorMode.RGB,
+                layers = listOf(layer)
+            )
+            val eagerError = expectParseException { PsdParser.parse(bytes) }
+            assertEquals("eager_$kind", PsdDecodeError.OVERSIZED_LAYER_METADATA, eagerError.error)
+            val file = writeTemp("meta_channels_$kind.psd", bytes)
+            val fileError = expectParseFailure(file)
+            assertEquals("file_$kind", PsdDecodeError.OVERSIZED_LAYER_METADATA, fileError.error)
+        }
+    }
+
+    @Test
+    fun metadataBudgetBoundsAggregateChannelDescriptorsAcrossLayersOnBothPaths() {
+        val layers = List(4) { layerIndex ->
+            TestLayer(
+                name = "Aggregate_$layerIndex",
+                top = 0, left = 0, bottom = 0, right = 0,
+                channels = (0 until 6).map { channelId -> TestChannel(id = channelId) }
+            )
+        }
+        val bytes = buildPsd(
+            width = 2, height = 2, channels = 3, colorMode = PsdColorMode.RGB,
+            layers = layers
+        )
+        val tight = PsdDecodeLimits(maxAggregateChannelDescriptors = 18)
+        val exact = PsdDecodeLimits(maxAggregateChannelDescriptors = 24)
+
+        val eagerError = expectParseException { PsdParser.parse(bytes, tight) }
+        assertEquals(PsdDecodeError.OVERSIZED_LAYER_METADATA, eagerError.error)
+        val fileTight = writeTemp("meta_aggregate_tight.psd", bytes)
+        assertEquals(
+            PsdDecodeError.OVERSIZED_LAYER_METADATA,
+            expectParseFailure(fileTight, tight).error
+        )
+
+        val eagerDoc = PsdParser.parse(bytes, exact)
+        assertEquals(4, eagerDoc.layers.size)
+        val fileExact = writeTemp("meta_aggregate_exact.psd", bytes)
+        val fileDoc = PsdParser.parseFile(fileExact, exact)
+        assertEquals(4, fileDoc.layers.size)
+        assertEquals(6, fileDoc.layers[0].channelLocations.size)
+    }
+
+    @Test
+    fun metadataBudgetRejectsExtraDataOverBudgetBeforeReadingAndAcceptsGenerousCustomLimits() {
+        val planes = List(3) { channelIndex ->
+            ByteArray(4) { i -> ((i + channelIndex * 10) and 0xFF).toByte() }
+        }
+        // 64 KiB of zero-filled extra data is a structurally valid extra block.
+        val largeExtra = ByteArray(64 * 1024)
+        val layer = TestLayer(
+            name = "Layer 1",
+            top = 0, left = 0, bottom = 2, right = 2,
+            channels = listOf(
+                TestChannel(0, planes[0]),
+                TestChannel(1, planes[1]),
+                TestChannel(2, planes[2])
+            ),
+            extraOverride = largeExtra
+        )
+        val bytes = buildPsd(
+            width = 2, height = 2, channels = 3, colorMode = PsdColorMode.RGB,
+            layers = listOf(layer)
+        )
+        val tight = PsdDecodeLimits(maxAggregateMetadataBytes = 1024)
+        val eagerError = expectParseException { PsdParser.parse(bytes, tight) }
+        assertEquals(PsdDecodeError.OVERSIZED_LAYER_METADATA, eagerError.error)
+        val fileTight = writeTemp("meta_extra_tight.psd", bytes)
+        assertEquals(
+            PsdDecodeError.OVERSIZED_LAYER_METADATA,
+            expectParseFailure(fileTight, tight).error
+        )
+
+        val generous = PsdDecodeLimits(
+            maxAggregateMetadataBytes = 1_000_000,
+            maxRetainedMetadataBytes = 1_000_000
+        )
+        val eagerDoc = PsdParser.parse(bytes, generous)
+        assertEquals(1, eagerDoc.layers.size)
+        val fileGenerous = writeTemp("meta_extra_generous.psd", bytes)
+        val fileDoc = PsdParser.parseFile(fileGenerous, generous)
+        assertEquals(1, fileDoc.layers.size)
+        assertEquals("Layer 1", fileDoc.layers[0].name)
+    }
+
+    @Test
+    fun metadataBudgetRejectsRetainedMetadataAndHonorsCustomRetainedLimit() {
+        val planes = List(3) { channelIndex ->
+            ByteArray(4) { i -> ((i + channelIndex * 10) and 0xFF).toByte() }
+        }
+        val layer = TestLayer(
+            name = "Retained",
+            top = 0, left = 0, bottom = 2, right = 2,
+            channels = listOf(
+                TestChannel(0, planes[0]),
+                TestChannel(1, planes[1]),
+                TestChannel(2, planes[2])
+            )
+        )
+        val bytes = buildPsd(
+            width = 2, height = 2, channels = 3, colorMode = PsdColorMode.RGB,
+            layers = listOf(layer)
+        )
+        val tight = PsdDecodeLimits(maxRetainedMetadataBytes = 100)
+        val eagerError = expectParseException { PsdParser.parse(bytes, tight) }
+        assertEquals(PsdDecodeError.OVERSIZED_LAYER_METADATA, eagerError.error)
+        val fileTight = writeTemp("meta_retained_tight.psd", bytes)
+        assertEquals(
+            PsdDecodeError.OVERSIZED_LAYER_METADATA,
+            expectParseFailure(fileTight, tight).error
+        )
+
+        val generous = PsdDecodeLimits(maxRetainedMetadataBytes = 1_000_000)
+        assertEquals(1, PsdParser.parse(bytes, generous).layers.size)
+        val fileGenerous = writeTemp("meta_retained_generous.psd", bytes)
+        assertEquals(1, PsdParser.parseFile(fileGenerous, generous).layers.size)
+    }
+
+    @Test
+    fun metadataBudgetUsesCheckedLongArithmeticForAggregateAndRetainedOverflow() {
+        val generous = PsdDecodeLimits(
+            maxAggregateChannelDescriptors = Int.MAX_VALUE,
+            maxAggregateMetadataBytes = Long.MAX_VALUE,
+            maxRetainedMetadataBytes = Long.MAX_VALUE
+        )
+        val aggregateBudget = PsdLayerMetadataBudget(generous)
+        aggregateBudget.reserveAggregateMetadataBytes(0, Long.MAX_VALUE - 4L)
+        val aggregateError = expectParseException {
+            aggregateBudget.reserveAggregateMetadataBytes(1, 8L)
+        }
+        assertEquals(PsdDecodeError.OVERSIZED_LAYER_METADATA, aggregateError.error)
+        assertTrue(aggregateError.message.orEmpty().contains("overflow"))
+
+        val retainedBudget = PsdLayerMetadataBudget(generous)
+        retainedBudget.reserveRetainedMetadataBytes(0, Long.MAX_VALUE - 4L)
+        val retainedError = expectParseException {
+            retainedBudget.reserveRetainedMetadataBytes(1, 8L)
+        }
+        assertEquals(PsdDecodeError.OVERSIZED_LAYER_METADATA, retainedError.error)
+        assertTrue(retainedError.message.orEmpty().contains("overflow"))
+
+        val negativeBudget = PsdLayerMetadataBudget(generous)
+        assertEquals(
+            PsdDecodeError.OVERSIZED_LAYER_METADATA,
+            expectParseException { negativeBudget.reserveAggregateMetadataBytes(0, -1L) }.error
+        )
+
+        val channelBudget = PsdLayerMetadataBudget(PsdDecodeLimits(maxChannelsPerLayer = 4))
+        assertEquals(
+            PsdDecodeError.OVERSIZED_LAYER_METADATA,
+            expectParseException { channelBudget.reserveLayerChannels(0, 5) }.error
+        )
+        assertEquals(
+            PsdDecodeError.OVERSIZED_LAYER_METADATA,
+            expectParseException { channelBudget.reserveLayerChannels(0, -1) }.error
+        )
+    }
+
+    @Test
+    fun parseHonorsCancellationTokenAndThreadInterruptionOnEagerAndFileBackedPaths() {
+        val layers = List(2) { layerIndex ->
+            val planes = List(3) { channelIndex ->
+                ByteArray(4) { i -> ((i + channelIndex * 10 + layerIndex * 7) and 0xFF).toByte() }
+            }
+            TestLayer(
+                name = "Parse_$layerIndex",
+                top = 0, left = 0, bottom = 2, right = 2,
+                channels = listOf(
+                    TestChannel(0, planes[0]),
+                    TestChannel(1, planes[1]),
+                    TestChannel(2, planes[2])
+                )
+            )
+        }
+        val bytes = buildPsd(
+            width = 2, height = 2, channels = 3, colorMode = PsdColorMode.RGB,
+            layers = layers
+        )
+        val limits = PsdDecodeLimits()
+
+        val eagerCounter = CountingPsdToken()
+        val eagerDoc = PsdParser.parse(bytes, limits, eagerCounter)
+        assertEquals(2, eagerDoc.layers.size)
+        assertTrue(eagerCounter.calls > 4)
+        val eagerCancelAt = maxOf(2, eagerCounter.calls / 2)
+        val eagerCancel = CancelAtPsdToken(eagerCancelAt)
+        val eagerError = expectParseException { PsdParser.parse(bytes, limits, eagerCancel) }
+        assertEquals(PsdDecodeError.CANCELLED, eagerError.error)
+        assertEquals(eagerCancelAt, eagerCancel.calls)
+
+        val file = writeTemp("parse_cancel.psd", bytes)
+        val fileCounter = CountingPsdToken()
+        val fileDoc = PsdParser.parseFile(file, limits, fileCounter)
+        assertEquals(2, fileDoc.layers.size)
+        assertTrue(fileCounter.calls > 4)
+        val fileCancelAt = 3
+        val fileCancel = CancelAtPsdToken(fileCancelAt)
+        val fileError = expectParseException { PsdParser.parseFile(file, limits, fileCancel) }
+        assertEquals(PsdDecodeError.CANCELLED, fileError.error)
+        assertEquals(fileCancelAt, fileCancel.calls)
+        assertTrue("Cancelled parseFile leaked a file handle", file.delete())
+        file.writeBytes(bytes)
+        // Existing callers without a token remain compatible.
+        assertEquals(2, PsdParser.parseFile(file).layers.size)
+
+        Thread.currentThread().interrupt()
+        try {
+            assertEquals(
+                PsdDecodeError.CANCELLED,
+                expectParseException { PsdParser.parseFile(file) }.error
+            )
+            Thread.currentThread().interrupt()
+            assertEquals(
+                PsdDecodeError.CANCELLED,
+                expectParseException { PsdParser.parse(bytes) }.error
+            )
+        } finally {
+            Thread.interrupted()
+        }
+
+        val doc = PsdParser.parseFile(file)
+        val layer = doc.layers[0]
+        Thread.currentThread().interrupt()
+        try {
+            assertFailure(PsdParser.decodeLayerResult(file, doc, layer), PsdDecodeError.CANCELLED)
+            Thread.currentThread().interrupt()
+            assertFailure(PsdParser.decodeCompositeResult(file, doc), PsdDecodeError.CANCELLED)
+        } finally {
+            Thread.interrupted()
+        }
+        assertEquals(2, PsdParser.parseFile(file).layers.size)
+
+        val interruptToken = InterruptAtPsdToken(3)
+        val interruptedError = expectParseException {
+            PsdParser.parse(bytes, limits, interruptToken)
+        }
+        assertEquals(PsdDecodeError.CANCELLED, interruptedError.error)
+        assertTrue(Thread.currentThread().isInterrupted)
+        Thread.interrupted()
+        assertEquals(2, PsdParser.parse(bytes, limits).layers.size)
+    }
+
+    @Test
+    fun cancellationWhileWaitingForDecodePermitReleasesPermitAndKeepsSubsequentDecodesWorking() {
+        val planes = List(3) { channelIndex ->
+            ByteArray(4) { i -> ((i + channelIndex * 10) and 0xFF).toByte() }
+        }
+        val permitLayer = TestLayer(
+            name = "WaitInterrupt",
+            top = 0, left = 0, bottom = 2, right = 2,
+            channels = listOf(
+                TestChannel(0, planes[0]),
+                TestChannel(1, planes[1]),
+                TestChannel(2, planes[2])
+            )
+        )
+        val bytes = buildPsd(
+            width = 2, height = 2, channels = 3, colorMode = PsdColorMode.RGB,
+            layers = listOf(permitLayer)
+        )
+        val file = writeTemp("permit_wait_interrupt.psd", bytes)
+        val doc = PsdParser.parseFile(file)
+        val layer = doc.layers[0]
+
+        val holderEntered = CountDownLatch(1)
+        val releaseHolder = CountDownLatch(1)
+        var holderCalls = 0
+        val holderToken = PsdDecodeCancellationToken {
+            holderCalls++
+            if (holderCalls == 2) {
+                holderEntered.countDown()
+                releaseHolder.await()
+            }
+            false
+        }
+        var holderResult: PsdDecodeResult<RawImage>? = null
+        val holder = Thread {
+            holderResult = PsdParser.decodeLayerResult(file, doc, layer, PsdDecodeLimits(), holderToken)
+        }
+        holder.start()
+
+        val waiterPreChecked = CountDownLatch(1)
+        var waiterCalls = 0
+        val waiterToken = PsdDecodeCancellationToken {
+            waiterCalls++
+            if (waiterCalls == 1) waiterPreChecked.countDown()
+            false
+        }
+        var waiterResult: PsdDecodeResult<RawImage>? = null
+        var waiterInterrupted = false
+        val waiter = Thread {
+            try {
+                waiterResult = PsdParser.decodeLayerResult(file, doc, layer, PsdDecodeLimits(), waiterToken)
+            } finally {
+                waiterInterrupted = Thread.currentThread().isInterrupted
+                Thread.interrupted()
+            }
+        }
+
+        try {
+            assertTrue(
+                "Permit holder did not enter decode",
+                holderEntered.await(5000, TimeUnit.MILLISECONDS)
+            )
+            waiter.start()
+            assertTrue(
+                "Waiter did not reach token pre-check",
+                waiterPreChecked.await(5000, TimeUnit.MILLISECONDS)
+            )
+            waiter.interrupt()
+            waiter.join(5000)
+            assertFalse("Waiter did not return after interrupt", waiter.isAlive)
+            val result = waiterResult ?: error("Waiter produced no result")
+            assertFailure(result, PsdDecodeError.CONCURRENCY_INTERRUPTED)
+            assertTrue("Interrupted waiter should preserve the interrupt flag", waiterInterrupted)
+        } finally {
+            releaseHolder.countDown()
+            holder.join(5000)
+            waiter.join(5000)
+        }
+
+        val holderOutcome = holderResult
+        assertTrue("Permit holder failed: $holderOutcome", holderOutcome is PsdDecodeResult.Success)
+        assertEquals(1, waiterCalls)
+        assertFalse(holder.isAlive)
+        val valid = runWithTimeout(5000) { PsdParser.decodeLayerResult(file, doc, layer) }
+        assertTrue("Permit was not released after interrupted wait", valid is PsdDecodeResult.Success)
+        assertTrue(file.delete())
+    }
+
+    @Test
+    fun tokenCancelledWhileQueuedForDecodePermitReturnsCancelledAndReleasesPermit() {
+        val planes = List(3) { channelIndex ->
+            ByteArray(4) { i -> ((i + channelIndex * 10) and 0xFF).toByte() }
+        }
+        val permitLayer = TestLayer(
+            name = "WaitToken",
+            top = 0, left = 0, bottom = 2, right = 2,
+            channels = listOf(
+                TestChannel(0, planes[0]),
+                TestChannel(1, planes[1]),
+                TestChannel(2, planes[2])
+            )
+        )
+        val bytes = buildPsd(
+            width = 2, height = 2, channels = 3, colorMode = PsdColorMode.RGB,
+            layers = listOf(permitLayer)
+        )
+        val file = writeTemp("permit_wait_token.psd", bytes)
+        val doc = PsdParser.parseFile(file)
+        val layer = doc.layers[0]
+
+        val holderEntered = CountDownLatch(1)
+        val releaseHolder = CountDownLatch(1)
+        var holderCalls = 0
+        val holderToken = PsdDecodeCancellationToken {
+            holderCalls++
+            if (holderCalls == 2) {
+                holderEntered.countDown()
+                releaseHolder.await()
+            }
+            false
+        }
+        var holderResult: PsdDecodeResult<RawImage>? = null
+        val holder = Thread {
+            holderResult = PsdParser.decodeLayerResult(file, doc, layer, PsdDecodeLimits(), holderToken)
+        }
+        holder.start()
+
+        val waiterPreChecked = CountDownLatch(1)
+        val cancelSignal = CountDownLatch(1)
+        var waiterCalls = 0
+        val waiterToken = PsdDecodeCancellationToken {
+            waiterCalls++
+            if (waiterCalls == 1) {
+                waiterPreChecked.countDown()
+                false
+            } else {
+                cancelSignal.getCount() == 0L
+            }
+        }
+        var waiterResult: PsdDecodeResult<RawImage>? = null
+        val waiter = Thread {
+            waiterResult = PsdParser.decodeLayerResult(file, doc, layer, PsdDecodeLimits(), waiterToken)
+        }
+
+        try {
+            assertTrue(
+                "Permit holder did not enter decode",
+                holderEntered.await(5000, TimeUnit.MILLISECONDS)
+            )
+            waiter.start()
+            assertTrue(
+                "Waiter did not reach token pre-check",
+                waiterPreChecked.await(5000, TimeUnit.MILLISECONDS)
+            )
+            cancelSignal.countDown()
+            assertTrue("Queued waiter should still be blocked by the held permit", waiter.isAlive)
+            releaseHolder.countDown()
+            holder.join(5000)
+            waiter.join(5000)
+            assertFalse(waiter.isAlive)
+            val result = waiterResult ?: error("Waiter produced no result")
+            assertFailure(result, PsdDecodeError.CANCELLED)
+            assertTrue(waiterCalls >= 2)
+        } finally {
+            releaseHolder.countDown()
+            holder.join(5000)
+            waiter.join(5000)
+        }
+
+        val holderOutcome = holderResult
+        assertTrue("Permit holder failed: $holderOutcome", holderOutcome is PsdDecodeResult.Success)
+        val valid = runWithTimeout(5000) { PsdParser.decodeLayerResult(file, doc, layer) }
+        assertTrue("Permit was not released after queued cancellation", valid is PsdDecodeResult.Success)
+        assertTrue(file.delete())
+    }
+
+    @Test
+    fun cancellationDuringPixelAssemblyAbortsWithoutCachingPartialPixels() {
+        val size = 256
+        val count = size * size
+        val planes = List(3) { channelIndex ->
+            ByteArray(count) { i -> ((i + channelIndex * 71) and 0xFF).toByte() }
+        }
+        val layer = TestLayer(
+            name = "AssemblyCancel",
+            top = 0, left = 0, bottom = size, right = size,
+            channels = listOf(
+                TestChannel(0, planes[0]),
+                TestChannel(1, planes[1]),
+                TestChannel(2, planes[2])
+            )
+        )
+        val bytes = buildPsd(
+            width = size, height = size, channels = 3, colorMode = PsdColorMode.RGB,
+            layers = listOf(layer)
+        )
+        val file = writeTemp("cancel_assembly.psd", bytes)
+        val doc = PsdParser.parseFile(file)
+        val target = doc.layers[0]
+
+        val counter = CountingPsdToken()
+        val baseline = PsdParser.decodeLayerResult(file, doc, target, PsdDecodeLimits(), counter)
+        val baselineImage = (baseline as? PsdDecodeResult.Success)?.value
+        assertNotNull("Baseline layer decode failed: $baseline", baselineImage)
+        assertTrue(counter.calls > 20)
+
+        // For a raw layer the last token call is the post-block check; the calls immediately
+        // before it are the periodic pixel-assembly checks (every 4096 pixels).
+        val cancelAt = counter.calls - 2
+        val cancelToken = CancelAtPsdToken(cancelAt)
+        val cancelled = PsdParser.decodeLayerResult(
+            file, doc, target, PsdDecodeLimits(), cancelToken
+        )
+        assertFailure(cancelled, PsdDecodeError.CANCELLED)
+        assertEquals(cancelAt, cancelToken.calls)
+        assertNull("Cancelled assembly must not cache partial pixels", doc.layers[0].image)
+
+        val subsequent = runWithTimeout(5000) { PsdParser.decodeLayerResult(file, doc, doc.layers[0]) }
+        val subsequentImage = (subsequent as? PsdDecodeResult.Success)?.value
+        assertNotNull("Subsequent decode failed after assembly cancellation: $subsequent", subsequentImage)
+        assertArrayEquals(
+            baselineImage?.argbPixels ?: error("baseline image missing"),
+            subsequentImage?.argbPixels ?: error("subsequent image missing")
+        )
+        assertTrue(file.delete())
+    }
+
+    @Test
+    fun decodeBudgetsIncludePackBitsAndZipScratchWhileRawBaselineStaysExact() {
+        val width = 4
+        val height = 4
+        val count = width * height
+        val planes = List(3) { channelIndex ->
+            ByteArray(count) { i -> ((i + channelIndex * 10) and 0xFF).toByte() }
+        }
+        fun scratchLayer(compression: Int) = TestLayer(
+            name = "Scratch_$compression",
+            top = 0, left = 0, bottom = height, right = width,
+            channels = listOf(
+                TestChannel(0, planes[0], compression),
+                TestChannel(1, planes[1], compression),
+                TestChannel(2, planes[2], compression)
+            )
+        )
+
+        // Raw baseline remains pixelCount * (3 planes + 4-byte ARGB) = 112 bytes.
+        val rawBytes = buildPsd(
+            width = width, height = height, channels = 3, colorMode = PsdColorMode.RGB,
+            layers = listOf(scratchLayer(0))
+        )
+        val rawFile = writeTemp("scratch_raw.psd", rawBytes)
+        val rawDoc = PsdParser.parseFile(rawFile)
+        assertFailure(
+            PsdParser.decodeLayerResult(
+                rawFile, rawDoc, rawDoc.layers[0], PsdDecodeLimits(maxDecodedBytes = 111)
+            ),
+            PsdDecodeError.ALLOCATION_BUDGET_EXCEEDED
+        )
+        assertTrue(
+            PsdParser.decodeLayerResult(
+                rawFile, rawDoc, rawDoc.layers[0], PsdDecodeLimits(maxDecodedBytes = 112)
+            ) is PsdDecodeResult.Success
+        )
+
+        // PackBits adds rowBytes (4) + max PackBits row (4 + ceil((4+1)/128) + 16 = 21) = 25.
+        val packExact = 137L
+        val packBytes = buildPsd(
+            width = width, height = height, channels = 3, colorMode = PsdColorMode.RGB,
+            layers = listOf(scratchLayer(1))
+        )
+        assertEquals(
+            PsdDecodeError.ALLOCATION_BUDGET_EXCEEDED,
+            expectParseException {
+                PsdParser.parse(packBytes, PsdDecodeLimits(maxDecodedBytes = packExact - 1L))
+            }.error
+        )
+        assertEquals(1, PsdParser.parse(packBytes, PsdDecodeLimits(maxDecodedBytes = packExact)).layers.size)
+        val packFile = writeTemp("scratch_pack.psd", packBytes)
+        val packDoc = PsdParser.parseFile(packFile)
+        assertFailure(
+            PsdParser.decodeLayerResult(
+                packFile, packDoc, packDoc.layers[0],
+                PsdDecodeLimits(maxDecodedBytes = packExact - 1L)
+            ),
+            PsdDecodeError.ALLOCATION_BUDGET_EXCEEDED
+        )
+        assertTrue(
+            PsdParser.decodeLayerResult(
+                packFile, packDoc, packDoc.layers[0],
+                PsdDecodeLimits(maxDecodedBytes = packExact)
+            ) is PsdDecodeResult.Success
+        )
+
+        // Eager ZIP adds the compressed channel buffer + 1 probe byte.
+        val maxZipPayload = planes.maxOf { deflateBytes(it).size }.toLong()
+        val eagerZipExact = 112L + maxZipPayload + 1L
+        val zipBytes = buildPsd(
+            width = width, height = height, channels = 3, colorMode = PsdColorMode.RGB,
+            layers = listOf(scratchLayer(2))
+        )
+        assertEquals(
+            PsdDecodeError.ALLOCATION_BUDGET_EXCEEDED,
+            expectParseException {
+                PsdParser.parse(zipBytes, PsdDecodeLimits(maxDecodedBytes = eagerZipExact - 1L))
+            }.error
+        )
+        assertEquals(1, PsdParser.parse(zipBytes, PsdDecodeLimits(maxDecodedBytes = eagerZipExact)).layers.size)
+
+        // File-backed ZIP adds the 64 KiB input buffer + 1 probe byte.
+        val fileZipExact = 112L + (64L * 1024L) + 1L
+        val zipFile = writeTemp("scratch_zip.psd", zipBytes)
+        val zipDoc = PsdParser.parseFile(zipFile)
+        assertFailure(
+            PsdParser.decodeLayerResult(
+                zipFile, zipDoc, zipDoc.layers[0],
+                PsdDecodeLimits(maxDecodedBytes = fileZipExact - 1L)
+            ),
+            PsdDecodeError.ALLOCATION_BUDGET_EXCEEDED
+        )
+        assertTrue(
+            PsdParser.decodeLayerResult(
+                zipFile, zipDoc, zipDoc.layers[0],
+                PsdDecodeLimits(maxDecodedBytes = fileZipExact)
+            ) is PsdDecodeResult.Success
+        )
+    }
+
+    @Test
+    fun zipPackBitsAndPredictionHonorCancellationAtLoopBoundariesAndKeepCompatibility() {
+        val payload = ByteArray(512 * 1024)
+        val compressed = deflateBytes(payload)
+        val zipToken = CancelAtPsdToken(3)
+        val zipError = expectParseException {
+            PsdParser.inflateZip(compressed, payload.size, zipToken)
+        }
+        assertEquals(PsdDecodeError.CANCELLED, zipError.error)
+        assertEquals(3, zipToken.calls)
+        val inflated = PsdParser.inflateZip(compressed, payload.size)
+        if (inflated == null) {
+            fail("Uncancelled inflateZip should succeed")
+        } else {
+            assertArrayEquals(payload, inflated)
+        }
+
+        val packed = byteArrayOf((-127).toByte(), 1, (-127).toByte(), 2)
+        val packedExpected = ByteArray(256) { if (it < 128) 1 else 2 }
+        val packToken = CancelAtPsdToken(3)
+        val packError = expectParseException {
+            PsdParser.decodePackBitsExact(packed, 256, packToken)
+        }
+        assertEquals(PsdDecodeError.CANCELLED, packError.error)
+        assertEquals(3, packToken.calls)
+        assertArrayEquals(
+            packedExpected,
+            PsdParser.decodePackBitsExact(packed, 256, PsdDecodeCancellationToken.NONE)
+        )
+        assertArrayEquals(packedExpected, PsdParser.decodePackBits(packed, 256))
+        val lenientToken = CancelAtPsdToken(3)
+        assertEquals(
+            PsdDecodeError.CANCELLED,
+            expectParseException { PsdParser.decodePackBits(packed, 256, lenientToken) }.error
+        )
+
+        val predicted = ByteArray(4096 * 4) { (it * 3).toByte() }
+        val predictionToken = CancelAtPsdToken(3)
+        val predictionError = expectParseException {
+            PsdParser.undoHorizontalPrediction(predicted, 4096, 4, 1, predictionToken)
+        }
+        assertEquals(PsdDecodeError.CANCELLED, predictionError.error)
+        assertEquals(3, predictionToken.calls)
+
+        val small = byteArrayOf(10, 20, 30)
+        PsdParser.undoHorizontalPrediction(small, 3, 1, 1)
+        assertArrayEquals(byteArrayOf(10, 30, 60), small)
+        val otherSmall = byteArrayOf(10, 20, 30)
+        PsdParser.undoHorizontalPrediction(
+            otherSmall,
+            3,
+            1,
+            1,
+            PsdDecodeCancellationToken.NONE
+        )
+        assertArrayEquals(byteArrayOf(10, 30, 60), otherSmall)
+    }
+
+    @Test
+    fun threadInterruptionDuringActiveDecodeReturnsCancelledWithoutClearingInterruptFlag() {
+        val size = 16
+        val planes = List(3) { channelIndex ->
+            ByteArray(size * size) { i -> ((i + channelIndex * 31) and 0xFF).toByte() }
+        }
+        val layer = TestLayer(
+            name = "Interrupt",
+            top = 0, left = 0, bottom = size, right = size,
+            channels = listOf(
+                TestChannel(0, planes[0]),
+                TestChannel(1, planes[1]),
+                TestChannel(2, planes[2])
+            )
+        )
+        val bytes = buildPsd(
+            width = size, height = size, channels = 3, colorMode = PsdColorMode.RGB,
+            layers = listOf(layer)
+        )
+        val file = writeTemp("interrupt_active.psd", bytes)
+        val doc = PsdParser.parseFile(file)
+        val target = doc.layers[0]
+        val token = InterruptAtPsdToken(3)
+        try {
+            val cancelled = PsdParser.decodeLayerResult(file, doc, target, PsdDecodeLimits(), token)
+            assertFailure(cancelled, PsdDecodeError.CANCELLED)
+            assertTrue("Interrupt flag should remain set", Thread.currentThread().isInterrupted)
+        } finally {
+            Thread.interrupted()
+        }
+        assertEquals(3, token.calls)
+        val valid = runWithTimeout(5000) { PsdParser.decodeLayerResult(file, doc, target) }
+        assertTrue("Subsequent decode failed after interruption: $valid", valid is PsdDecodeResult.Success)
+        assertTrue(file.delete())
+    }
+
+    @Test
+    fun cancelledFileBackedDecodesReleaseHandlesAndPermitWithoutCachingPartialResults() {
+        val size = 128
+        val count = size * size
+        for (compression in 0..3) {
+            val planes = List(3) { channelIndex ->
+                ByteArray(count) { i ->
+                    ((i * 7 + channelIndex * 53 + compression * 11) and 0xFF).toByte()
+                }
+            }
+            val layer = TestLayer(
+                name = "Cancel_$compression",
+                top = 0, left = 0, bottom = size, right = size,
+                channels = listOf(
+                    TestChannel(0, planes[0], compression),
+                    TestChannel(1, planes[1], compression),
+                    TestChannel(2, planes[2], compression)
+                )
+            )
+            val bytes = buildPsd(
+                width = size, height = size, channels = 3, colorMode = PsdColorMode.RGB,
+                layers = listOf(layer)
+            )
+            val file = writeTemp("cancel_layer_$compression.psd", bytes)
+            val doc = PsdParser.parseFile(file)
+            val target = doc.layers[0]
+
+            val baselineCounter = CountingPsdToken()
+            val baseline = PsdParser.decodeLayerResult(
+                file, doc, target, PsdDecodeLimits(), baselineCounter
+            )
+            val baselineImage = (baseline as? PsdDecodeResult.Success)?.value
+            assertNotNull("Baseline decode failed for compression $compression: $baseline", baselineImage)
+            assertTrue(baselineCounter.calls > 4)
+            val cancelAt = maxOf(2, baselineCounter.calls / 2)
+            val cancelToken = CancelAtPsdToken(cancelAt)
+            val cancelled = PsdParser.decodeLayerResult(
+                file, doc, target, PsdDecodeLimits(), cancelToken
+            )
+            assertFailure(cancelled, PsdDecodeError.CANCELLED)
+            assertEquals(
+                "Token call count for compression $compression",
+                cancelAt,
+                cancelToken.calls
+            )
+            assertNull("Cancelled decode must not cache a partial image", doc.layers[0].image)
+
+            val subsequent = runWithTimeout(5000) {
+                PsdParser.decodeLayerResult(file, doc, doc.layers[0])
+            }
+            val subsequentImage = (subsequent as? PsdDecodeResult.Success)?.value
+            assertNotNull(
+                "Subsequent decode failed after cancellation for compression $compression: $subsequent",
+                subsequentImage
+            )
+            assertArrayEquals(
+                "Pixels mismatch after cancellation for compression $compression",
+                baselineImage?.argbPixels ?: error("baseline image missing"),
+                subsequentImage?.argbPixels ?: error("subsequent image missing")
+            )
+            assertTrue(
+                "Cancelled decode leaked a file handle for compression $compression",
+                file.delete()
+            )
+        }
+    }
+
+    @Test
+    fun cancelledFileBackedCompositeDecodeReleasesHandleAndPermit() {
+        val size = 64
+        val count = size * size
+        for (compression in listOf(1, 2, 3)) {
+            val planes = List(3) { channelIndex ->
+                ByteArray(count) { i ->
+                    ((i * 5 + channelIndex * 47 + compression * 13) and 0xFF).toByte()
+                }
+            }
+            val bytes = buildPsd(
+                width = size, height = size, channels = 3, colorMode = PsdColorMode.RGB,
+                compositeCompression = compression,
+                compositePlanes = planes
+            )
+            val file = writeTemp("cancel_composite_$compression.psd", bytes)
+            val doc = PsdParser.parseFile(file)
+            assertNull(doc.compositeImage)
+
+            val baselineCounter = CountingPsdToken()
+            val baseline = PsdParser.decodeCompositeResult(
+                file, doc, PsdDecodeLimits(), baselineCounter
+            )
+            val baselineImage = (baseline as? PsdDecodeResult.Success)?.value
+            assertNotNull("Baseline composite failed for compression $compression: $baseline", baselineImage)
+            assertTrue(baselineCounter.calls > 4)
+            val cancelAt = maxOf(2, baselineCounter.calls / 2)
+            val cancelToken = CancelAtPsdToken(cancelAt)
+            val cancelled = PsdParser.decodeCompositeResult(
+                file, doc, PsdDecodeLimits(), cancelToken
+            )
+            assertFailure(cancelled, PsdDecodeError.CANCELLED)
+            assertEquals(cancelAt, cancelToken.calls)
+            assertNull("Cancelled composite decode must not cache a partial image", doc.compositeImage)
+
+            val subsequent = runWithTimeout(5000) {
+                PsdParser.decodeCompositeResult(file, doc)
+            }
+            val subsequentImage = (subsequent as? PsdDecodeResult.Success)?.value
+            assertNotNull(
+                "Subsequent composite decode failed for compression $compression: $subsequent",
+                subsequentImage
+            )
+            assertArrayEquals(
+                "Composite pixels mismatch after cancellation for compression $compression",
+                baselineImage?.argbPixels ?: error("baseline composite missing"),
+                subsequentImage?.argbPixels ?: error("subsequent composite missing")
+            )
+            assertTrue(
+                "Cancelled composite decode leaked a file handle for compression $compression",
+                file.delete()
+            )
+        }
+    }
+
+    private fun expectParseException(block: () -> Unit): PsdParseException {
+        return try {
+            block()
+            fail("Expected PsdParseException")
+            error("unreachable")
+        } catch (e: PsdParseException) {
+            e
+        }
+    }
+
+    private fun <T> runWithTimeout(timeoutMs: Long, block: () -> T): T {
+        val executor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable).apply { isDaemon = true }
+        }
+        try {
+            return executor.submit(Callable { block() }).get(timeoutMs, TimeUnit.MILLISECONDS)
+        } finally {
+            executor.shutdownNow()
+        }
     }
 
     private fun expectSectionFailure(
