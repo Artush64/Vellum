@@ -11,7 +11,7 @@
 | ID | Issue | Evidence | Impact | Mitigation |
 |---|-------|----------|--------|------------|
 | **K-001** | `DesignViewerViewModel` god class (3,742 lines) | `Get-Content app\src\main\java\...\DesignViewerViewModel.kt | Measure-Object` | Any change risks regressions across 10+ formats | Decompose into feature-scoped ViewModels |
-| **K-002** | `SupervisorJob` temp file leak | Lines 269-273 in `DesignViewerViewModel.kt` | Orphan temp files on process death | Replace with `NonCancellable` child scope |
+| **K-002** | `SupervisorJob` temp file leak | Lines 269-273, 2714-2725 in `DesignViewerViewModel.kt` | Orphan temp files on process death; cleanup continues even after ViewModel cleared | Replace with `NonCancellable` child scope |
 | **K-003** | 9 manual `Job?` fields without hierarchy | Lines 274-282 in `DesignViewerViewModel.kt` | Race windows, missed cancellation | Replace with structured scopes |
 | **K-004** | JPEG Phase 2B OOM handling unverified | No instrumentation tests | App crash on low-RAM devices with large JPEGs | Instrumentation tests on device |
 

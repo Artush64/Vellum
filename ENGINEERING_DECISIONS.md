@@ -37,15 +37,50 @@ No decisions made yet (session completed verification phase only).
 
 ## Technical Decisions
 
-### Coroutine Lifecycle Fix (D-003)
+### Coroutine Lifecycle Fix (D-003) — **VERIFIED**
 
-**Current:** `jpegCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)`  
-**Proposed:** `jpegCleanupScope = CoroutineScope(viewModelScope.job + NonCancellable + Dispatchers.IO)`
+**Current Implementation (lines 269-273, 2714-2725):**
+```kotlin
+private val jpegCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-**Rationale:** `SupervisorJob` suppresses cancellation, allowing cleanup to continue after ViewModel cleared. Child with `NonCancellable` ensures:
-- Cleanup runs even if parent cancelled
-- Process death still cleans up
-- Structured concurrency maintained
+private fun closeJpegSession() {
+    val oldSession = activeJpegSession
+    activeJpegSession = null
+    if (oldSession != null) {
+        oldSession.markClosing()
+        jpegCleanupScope.launch {
+            oldSession.releaseResourcesAndDelete()
+        }
+    }
+}
+```
+
+**Problem Analysis:**
+1. `SupervisorJob()` is **detached** from `viewModelScope` — no inheritance of parent cancellation
+2. `SupervisorJob()` **suppresses exceptions** — cleanup failures are silently ignored
+3. When `onCleared()` is called, ViewModel is cleared but cleanup may still be running
+4. **User-facing consequence:** Orphan temp files on process death if cleanup doesn't complete
+
+**Proposed Fix:**
+```kotlin
+private val jpegCleanupScope = CoroutineScope(viewModelScope.job + NonCancellable + Dispatchers.IO)
+
+private fun closeJpegSession() {
+    val oldSession = activeJpegSession
+    activeJpegSession = null
+    if (oldSession != null) {
+        oldSession.markClosing()
+        jpegCleanupScope.launch {
+            oldSession.releaseResourcesAndDelete()
+        }
+    }
+}
+```
+
+**Rationale for `NonCancellable`:**
+- Ensures cleanup **always runs** even if parent scope is cancelled (e.g., ViewModel cleared)
+- Still **structured** — child of `viewModelScope.job`, inherits structured cancellation
+- Process death cleanup handled by `deleteFileOnClose = true` in `JpegSession`
 
 ### ViewModel Decomposition Order (D-004)
 
