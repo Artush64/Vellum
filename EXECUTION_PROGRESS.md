@@ -2,13 +2,13 @@
 
 **Last Updated:** 2026-12-25  
 **Session Type:** Autonomous Master Engineering Execution  
-**Active Phase:** Phase 2 - Architecture Refactoring (P0 K-002 + P0 K-003 + LayerManager + DocumentIdentity + DocumentLoaderCoordinator Fixed)  
-**Session Status:** DocumentLoaderCoordinator extraction complete, verification passing  
-**Current Commit:** `43f1e1d`
+**Active Phase:** Phase 2 - Architecture Refactoring (P0 K-002 + P0 K-003 + LayerManager + DocumentIdentity + DocumentLoaderCoordinator + AnnotationManager Fixed)  
+**Session Status:** AnnotationManager extraction complete, verification passing  
+**Current Commit:** `9cf8878`
 
 **Build Status:** BUILD SUCCESSFUL (171/171 unit tests, assembleDebug, assembleRelease, bundleRelease)  
 **Git Branch:** `engineering/autonomous-master-execution`  
-**Git Commit:** `43f1e1d` (feat: extract DocumentLoaderCoordinator to model/)
+**Git Commit:** `9cf8878` (feat: extract AnnotationManager to model/)
 
 ---
 
@@ -32,6 +32,7 @@
 - ✅ P0 K-001a fixed: LayerManager extracted (~600 lines from ViewModel)
 - ✅ P0 K-001b fixed: DocumentIdentity extracted to model/ (pure Kotlin SHA-256)
 - ✅ P0 K-001c fixed: DocumentLoaderCoordinator extracted (format detection, DocumentLoader, fingerprinting)
+- ✅ P0 K-001d fixed: AnnotationManager extracted (strokes, undo/redo, persistence)
 - ✅ Documentation created: ARCHITECTURE.md, KNOWN_ISSUES.md
 - ✅ Documentation updated: ENGINEERING_DECISIONS.md, KNOWN_ISSUES.md, EXECUTION_PROGRESS.md, NEXT_SESSION_HANDOVER.md
 
@@ -103,6 +104,59 @@ None yet (session just started).
 **Git Commit:** (to be committed)
 
 ---
+
+### Task: P0 K-001c DocumentLoaderCoordinator Feature Extraction
+
+**Description:** Extract DocumentLoader Coordinator to model/ package.
+
+**Status:** ✅ COMPLETED
+
+**Progress:**
+- [x] Created `DocumentLoaderCoordinator` in `app/src/main/java/.../model/DocumentLoaderCoordinator.kt`
+- [x] Extracted format detection and DocumentLoader.loadFromUri
+- [x] Extracted document fingerprinting via DocumentIdentity
+- [x] Extracted review bundle loading and saving
+- [x] Extracted recent files management (add, remove, pin, clear)
+
+**Verification:**
+- ✅ `compileDebugKotlin`: BUILD SUCCESSFUL
+- ✅ `testDebugUnitTest`: 171/171 tests passing
+- ✅ `assembleDebug`: BUILD SUCCESSFUL
+- ✅ `assembleRelease`: BUILD SUCCESSFUL
+- ✅ No `!!` assertions in main code
+
+**Files Changed:**
+- `app/src/main/java/com/designviewer/app/model/DocumentLoaderCoordinator.kt` (new)
+
+**Git Commit:** (to be committed)
+
+---
+
+### Task: P0 K-001d AnnotationManager Feature Extraction
+
+**Description:** Extract AnnotationManager to model/ package.
+
+**Status:** ✅ COMPLETED
+
+**Progress:**
+- [x] Created `AnnotationManager` in `app/src/main/java/.../model/AnnotationManager.kt`
+- [x] Extracted stroke management: addAnnotationStroke
+- [x] Extracted undo/redo: undoAnnotation, redoAnnotation
+- [x] Extracted erase: eraseAnnotationsNear
+- [x] Extracted persistence: persistAnnotationsAsync
+- [x] Extracted history management: UndoRedoHistory with 40 snapshot depth
+
+**Verification:**
+- ✅ `compileDebugKotlin`: BUILD SUCCESSFUL
+- ✅ `testDebugUnitTest`: 171/171 tests passing
+- ✅ `assembleDebug`: BUILD SUCCESSFUL
+- ✅ `assembleRelease`: BUILD SUCCESSFUL
+- ✅ No `!!` assertions in main code
+
+**Files Changed:**
+- `app/src/main/java/com/designviewer/app/model/AnnotationManager.kt` (new)
+
+**Git Commit:** `9cf8878`
 
 ### Task: P1 K-008 DocumentIdentity Hash Collision Tests
 

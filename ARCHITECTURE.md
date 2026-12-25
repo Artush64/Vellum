@@ -3,7 +3,7 @@
 **Date:** 2026-12-25  
 **Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
 **Active Branch:** `engineering/autonomous-master-execution`  
-**Current Commit:** `43f1e1d`
+**Current Commit:** `9cf8878`
 
 ---
 
@@ -115,6 +115,25 @@ Immutable state object owned by `DesignViewerViewModel`. Contains:
 - `getRecentFiles()`, `clearUnpinnedRecentFiles()`, `togglePinRecent()`, `removeRecent()`
 
 **Note:** Android wrapper in `android/DocumentLoader.kt` handles file format detection and parsing.
+
+### 2.7 AnnotationManager (Feature-Scoped Manager)
+
+**Location:** `app/src/main/java/.../model/AnnotationManager.kt`
+
+**Responsibilities:**
+- Stroke management (add, undo, redo, clear)
+- Undo/redo history with bounded depth (40 snapshots)
+- Persistence via AnnotationStore
+
+**Key Methods:**
+- `addAnnotationStroke()`: Add a new stroke
+- `undoAnnotation()`: Revert to previous state
+- `redoAnnotation()`: Restore from redo stack
+- `eraseAnnotationsNear()`: Remove strokes near a point
+- `persistAnnotationsAsync()`: Save annotations to disk
+- `clearAnnotations()`: Clear all annotations
+
+**Note:** Uses `UndoRedoHistory` for state management and `AnnotationStore` for persistence.
 
 ---
 
