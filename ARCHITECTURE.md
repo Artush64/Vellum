@@ -3,7 +3,7 @@
 **Date:** 2026-12-25  
 **Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
 **Active Branch:** `engineering/autonomous-master-execution`  
-**Current Commit:** `2597b5e`
+**Current Commit:** `6b24739`
 
 ---
 
@@ -192,6 +192,27 @@ Immutable state object owned by `DesignViewerViewModel`. Contains:
 - `setDiffBitmap()`: Set the computed diff bitmap
 - `clearCompareState()`: Clear all compare-related state
 - `computeDiffPixels()`: Delegate to RevisionDiffMath for pixel comparison
+
+### 2.11 WorkspaceManager (Feature-Scoped Manager)
+
+**Location:** `app/src/main/java/.../android/WorkspaceManager.kt`
+
+**Responsibilities:**
+- Workspace CRUD operations (create, save, delete)
+- Workspace document management (attach, relink)
+- Workspace export/import
+
+**Key Methods:**
+- `listWorkspaces()`: List all saved workspaces
+- `saveWorkspace()`: Save a workspace
+- `deleteWorkspace()`: Delete a workspace
+- `createWorkspace()`: Create a new workspace
+- `attachRecentToWorkspace()`: Attach a recent file to a workspace
+- `relinkWorkspaceDocument()`: Relink a document in a workspace
+- `exportWorkspaceZip()`: Export a workspace to a ZIP file
+- `importWorkspaceZip()`: Import a workspace from a ZIP file
+
+Note: Workspace operations are Android-specific (require Context, stores).
 
 ---
 
