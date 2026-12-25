@@ -1,8 +1,9 @@
 package com.designviewer.app
 
 import com.designviewer.app.android.AnnotationStore
-import com.designviewer.app.android.DocumentIdentity
+import com.designviewer.app.android.DocumentIdentity as AndroidDocumentIdentity
 import com.designviewer.app.android.DocumentSaver
+import com.designviewer.app.model.DocumentIdentity
 import com.designviewer.app.android.ProjectDataStore
 import com.designviewer.app.parser.AiParser
 import com.designviewer.app.android.ProjectWorkspace
