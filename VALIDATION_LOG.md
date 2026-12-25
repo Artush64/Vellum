@@ -1,7 +1,7 @@
 # Vellum — Validation Log
 
-**Last Updated:** 2026-12-25  
-**Session:** Autonomous Master Engineering Execution  
+**Last Updated:** 2026-12-26  
+**Session:** Autonomous Master Engineering Execution + Build Recovery  
 
 ---
 
@@ -197,6 +197,36 @@ override fun onCleared() {
 | Crash logcat dump | ⏸️ BLOCKED | Device not connected |
 | JPEG Phase 2B: 20+ JPEGs | ⏸️ BLOCKED | Device not connected |
 | S Pen sketching test | ⏸️ BLOCKED | Device not connected |
+
+---
+
+## Build Environment Limitations (Current Session - 2026-12-26)
+
+### Issue: JVM Daemon Crashes on Full Build
+
+**Command:** `.\gradlew.bat assembleDebug --no-daemon`
+
+**Symptoms:**
+- Gradle daemon disappears unexpectedly
+- Multiple Java processes (8+) running simultaneously
+- Memory allocation failures reported in hs_err_pid*.log
+
+**Evidence:**
+- `hs_err_pid3356.log`: `Native memory allocation (malloc) failed to allocate 868928 bytes`
+- `hs_err_pid34424.log`: `Native memory allocation (mmap) failed to map 50331648 bytes`
+- Gradle daemon crash: `Gradle build daemon disappeared unexpectedly`
+
+**Mitigation Applied:**
+- ✅ Reduced Gradle JVM args from `-Xmx2048m` to `-Xmx1024m` in `gradle.properties`
+- ✅ Cleaned build directory
+- ✅ Stopped Java processes between builds
+
+**Remaining Limitation:**
+- Multiple Java processes competing for memory still cause daemon crashes
+- Build environment requires manual intervention to kill competing processes
+- Full build verification (test + assembleDebug + assembleRelease) pending stable environment
+
+**Current Status:** Build verification **PARTIALLY BLOCKED** - Environment stability issue
 | Canvas zoom/pan at 120 Hz | ⏸️ BLOCKED | Device not connected |
 
 ---
