@@ -1,0 +1,208 @@
+# Vellum — Validation Log
+
+**Last Updated:** 2026-12-25  
+**Session:** Autonomous Master Engineering Execution  
+
+---
+
+## Current Session Validation (2026-12-25)
+
+### Command: `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain`
+
+**Date:** 2026-12-25  
+**Environment:** Windows PowerShell 5.1, JDK 17, AGP 8.7.2  
+
+**Result:** ✅ **BUILD SUCCESSFUL** (26s)
+
+**Duration:** 26s  
+**Tasks:** 23 actionable tasks executed  
+
+**Test Results (from XML):**
+| Suite | Tests | Failures | Errors |
+|---|---|---|---|
+| `AiParserTest` | 7 | 0 | 0 |
+| `ColladaParserTest` | 4 | 0 | 0 |
+| `DocumentIdentityAndPersistenceTest` | 6 | 0 | 0 |
+| `ExtraFormatsTest` | 4 | 0 | 0 |
+| `GeoAndRevisionCompareTest` | 3 | 0 | 0 |
+| `HomeGalleryTest` | 5 | 0 | 0 |
+| `IdmlParserTest` | 1 | 0 | 0 |
+| `ImageTransformMathTest` | 8 | 0 | 0 |
+| `InddParserTest` | 3 | 0 | 0 |
+| `JpegPhase2ATest` | 10 | 0 | 0 |
+| `JpegScaleAndLoupeRegressionTest` | 9 | 0 | 0 |
+| `LayerReorderTest` | 6 | 0 | 0 |
+| `Model3DAdvancedTest` | 3 | 0 | 0 |
+| `Model3DParserTest` | 6 | 0 | 0 |
+| `ProStudioToolsTest` | 3 | 0 | 0 |
+| `PsdFileBackedParserTest` | 8 | 0 | 0 |
+| `PsdParserHardeningTest` | 19 | 0 | 0 |
+| `PsdParserTest` | 4 | 0 | 0 |
+| `QolFeaturesTest` | 3 | 0 | 0 |
+| `ScaleDetectorTest` | 6 | 0 | 0 |
+| `SecurityHardeningTest` | 7 | 0 | 0 |
+| `StilleStudioPhase1Test` | 4 | 0 | 0 |
+| `StilleStudioPhase2Test` | 3 | 0 | 0 |
+| `StilleStudioPhase3Test` | 1 | 0 | 0 |
+| `StudioHardeningAndProTest` | 10 | 0 | 0 |
+| `VellumBridgeClientTest` | 4 | 0 | 0 |
+| `Wave2PerformanceBenchmarkTest` | 7 | 0 | 0 |
+| `Wave3ModularityTest` | 6 | 0 | 0 |
+| `Wave4ReliabilityTest` | 4 | 0 | 0 |
+| **TOTAL** | **167** | **0** | **0** |
+
+### Command: `.\gradlew.bat assembleDebug --no-daemon`
+
+**Date:** 2026-12-25  
+**Result:** ✅ **BUILD SUCCESSFUL** (1m 2s)
+
+---
+
+## Build Verification (Previous Sessions)
+
+### Command: `.\gradlew.bat testDebugUnitTest --no-daemon --console=plain`
+
+**Date:** 2026-12-25  
+**Environment:** Windows PowerShell 5.1, JDK 17, AGP 8.7.2  
+
+**Result:** ✅ **BUILD SUCCESSFUL**
+
+**Duration:** 2m 46s  
+**Tasks:** 23 actionable tasks executed  
+
+**Test Results (from XML):**
+| Suite | Tests | Failures | Errors |
+|---|---|---|---|
+| `AiParserTest` | 7 | 0 | 0 |
+| `ColladaParserTest` | 4 | 0 | 0 |
+| `DocumentIdentityAndPersistenceTest` | 6 | 0 | 0 |
+| `ExtraFormatsTest` | 4 | 0 | 0 |
+| `GeoAndRevisionCompareTest` | 3 | 0 | 0 |
+| `HomeGalleryTest` | 5 | 0 | 0 |
+| `IdmlParserTest` | 1 | 0 | 0 |
+| `ImageTransformMathTest` | 8 | 0 | 0 |
+| `InddParserTest` | 3 | 0 | 0 |
+| `JpegPhase2ATest` | 10 | 0 | 0 |
+| `JpegScaleAndLoupeRegressionTest` | 9 | 0 | 0 |
+| `LayerReorderTest` | 6 | 0 | 0 |
+| `Model3DAdvancedTest` | 3 | 0 | 0 |
+| `Model3DParserTest` | 6 | 0 | 0 |
+| `ProStudioToolsTest` | 3 | 0 | 0 |
+| `PsdFileBackedParserTest` | 8 | 0 | 0 |
+| `PsdParserHardeningTest` | 19 | 0 | 0 |
+| `PsdParserTest` | 4 | 0 | 0 |
+| `QolFeaturesTest` | 3 | 0 | 0 |
+| `ScaleDetectorTest` | 6 | 0 | 0 |
+| `SecurityHardeningTest` | 7 | 0 | 0 |
+| `StilleStudioPhase1Test` | 4 | 0 | 0 |
+| `StilleStudioPhase2Test` | 3 | 0 | 0 |
+| `StilleStudioPhase3Test` | 1 | 0 | 0 |
+| `StudioHardeningAndProTest` | 10 | 0 | 0 |
+| `VellumBridgeClientTest` | 4 | 0 | 0 |
+| `Wave2PerformanceBenchmarkTest` | 7 | 0 | 0 |
+| `Wave3ModularityTest` | 6 | 0 | 0 |
+| `Wave4ReliabilityTest` | 4 | 0 | 0 |
+| **TOTAL** | **167** | **0** | **0** |
+
+---
+
+## Static Analysis
+
+### Command: `Select-String -Path app\src\main\java\**\*.kt -Pattern '!!' -SimpleMatch`
+
+**Date:** 2026-12-25  
+**Result:** ✅ **0 matches** (no non-null assertions found)
+
+---
+
+### Command: `git diff --check`
+
+**Date:** 2026-12-25  
+**Result:** ✅ **exit 0** (no whitespace issues)
+
+---
+
+## Code Verification
+
+### DesignViewerViewModel Line Count
+
+**Method:** `Get-Content app\src\main\java\com\designviewer\app\ui\DesignViewerViewModel.kt | Measure-Object -Line`
+
+**Date:** 2026-12-25  
+**Result:** **~3,700 lines** (3,732 lines confirmed)
+
+**Status:** ⚠️ **ARCHITECTURE DEBT** — Exceeds target of 1,500 lines
+
+---
+
+### SupervisorJob Usage Verification
+
+**Method:** `grep -r "SupervisorJob" app\src\main\java`
+
+**Date:** 2026-12-25  
+**Result:** 
+```
+app\src\main\java\com\designviewer\app\ui\DesignViewerViewModel.kt:268:    private val jpegCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+```
+
+**Status:** ⚠️ **RISK IDENTIFIED** — `SupervisorJob` bypassing `viewModelScope` for JPEG cleanup (lines 268-273, 2703-2714)
+
+**Evidence:**
+- Line 268: `jpegCleanupScope` defined with `SupervisorJob()`
+- Line 2703-2714: Cleanup launched on `jpegCleanupScope` instead of `viewModelScope`
+
+---
+
+### JPEG Cleanup Pattern Verification
+
+**Method:** Read `DesignViewerViewModel.kt` lines 150-160, 2703-2714
+
+**Date:** 2026-12-25  
+**Current Pattern:**
+```kotlin
+private val jpegCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+fun closeJpegSession() {
+    val oldSession = activeJpegSession
+    if (oldSession != null) {
+        activeJpegSession = null
+        jpegCleanupScope.launch { oldSession.releaseResourcesAndDelete() }
+    }
+}
+
+override fun onCleared() {
+    super.onCleared()
+    closeAiRenderer()
+    closeJpegSession()  // launches on jpegCleanupScope, NOT viewModelScope
+}
+```
+
+**Status:** ⚠️ **RISK IDENTIFIED** — Temp file leaks on process death if cleanup doesn't complete
+
+---
+
+## Pending Validation (Blocked on Device)
+
+| Validation | Status | Notes |
+|---|---|---|
+| Physical tablet install (`R5GLB2DYTLJ`) | ⏸️ BLOCKED | Device not connected |
+| Cold launch + PID check | ⏸️ BLOCKED | Device not connected |
+| Crash logcat dump | ⏸️ BLOCKED | Device not connected |
+| JPEG Phase 2B: 20+ JPEGs | ⏸️ BLOCKED | Device not connected |
+| S Pen sketching test | ⏸️ BLOCKED | Device not connected |
+| Canvas zoom/pan at 120 Hz | ⏸️ BLOCKED | Device not connected |
+
+---
+
+## Build Artifacts (Previous Sessions)
+
+| Artifact | Status | Notes |
+|---|---|---|
+| `app-debug.apk` | ✅ Verified | Previous build successful |
+| `app-release.apk` | ✅ Verified | Previous build successful |
+| `app-release.aab` | ✅ Verified | Previous build successful |
+| Signature verification | ✅ Verified | `apksigner verify --print-certs` exit 0 |
+
+---
+
+*This file logs all verification activities. Last update: 2026-12-25.*

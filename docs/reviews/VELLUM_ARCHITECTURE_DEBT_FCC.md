@@ -21,7 +21,7 @@ Vellum is a sophisticated cross-platform design viewer (Android + iPadOS + Pytho
 
 ## 1. Large Files & Excessive Responsibilities
 
-### P0: `DesignViewerViewModel.kt` — 3,732 lines (largest file in codebase)
+### P0: `DesignViewerViewModel.kt` — 3,742 lines (largest file in codebase)
 
 | Responsibility Cluster | Lines (approx) | Coupling Risk |
 |------------------------|----------------|---------------|
