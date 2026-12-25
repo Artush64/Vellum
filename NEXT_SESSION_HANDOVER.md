@@ -2,12 +2,7 @@
 
 **Date:** 2026-12-25  
 **Current Session:** Autonomous Master Engineering Execution (P0 + P0 + P1 Fixes Complete)  
-**Session Status:** P0 K-002 + P0 K-003 + P1 K-008 completed, verified, and committed  
-**Next Action:** Continue Phase 2 - Architecture Refactoring (remaining: ViewModel decomposition)  
-
----
-
-## Quick Start
+**Session Status:** P0 K-002 + P0 K-003 + P1 K-008 completed, verified, and committed  \n**Next Action:** Continue Phase 2 - Architecture Refactoring (remaining: ViewModel decomposition)  \n\n---\n\n## Quick Start
 
 1. Read `AGENTS.md` (main project instructions)
 2. Read `.opencode/skills/vellum-development/SKILL.md` (development workflow)
