@@ -70,14 +70,16 @@ object PsdParser {
         val stride: Int = 1
     ) {
         fun sample(index: Int): Int {
-            val arrayIndex = offset + index * stride
-            if (arrayIndex < 0 || arrayIndex >= data.size) {
+            val indexLong = index.toLong()
+            val strideLong = stride.toLong()
+            val arrayIndexLong = offset.toLong() + indexLong * strideLong
+            if (arrayIndexLong < 0 || arrayIndexLong >= data.size.toLong()) {
                 throw IllegalArgumentException(
                     "sample index $index out of bounds for data.size=${data.size}, " +
-                    "offset=$offset, stride=$stride, calculatedIndex=$arrayIndex"
+                    "offset=$offset, stride=$stride, calculatedIndex=$arrayIndexLong"
                 )
             }
-            return data[arrayIndex].toInt() and 0xFF
+            return data[arrayIndexLong.toInt()].toInt() and 0xFF
         }
     }
 
