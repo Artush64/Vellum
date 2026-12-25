@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-25  
 **Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
-**Active Branch:** `engineering/autonomous-master-execution`
+**Active Branch:** `engineering/autonomous-master-execution`  
+**Current Commit:** `a4fa224`
 
 ---
 
@@ -56,6 +57,30 @@ Immutable state object owned by `DesignViewerViewModel`. Contains:
 - **GIS state**: `geoReference`, `controlPoints`, `gisOverlay`
 - **Review state**: `reviewBundle` (pins, measurements, takeoffs, viewpoints)
 - **UI state**: `settings`, `toast`, `errorMessage`, `assistantMessages`
+- **Layer state**: `aiVisibleLayerIds`, `psdVisibleLayerIds`, `psdDimmedLayerIds`, `psdLayerOpacities`, `soloLayersSnapshot`, `isSoloActive`
+
+### 2.4 LayerManager (Feature-Scoped Manager)
+
+**Location:** `app/src/main/java/.../model/LayerManager.kt`
+
+**Responsibilities:**
+- AI/PSD layer visibility toggling and grouping
+- Solo mode state management (restore previous state on exit)
+- Layer reordering via `LayerHierarchyOps`
+- Undo/redo history management for layer changes
+- Default layer state reset
+
+**State Management:**
+- `soloLayersSnapshot` in `ViewerUiState` stores solo mode state
+- `LayerManager.LayerHistorySnapshot` in `UndoRedoHistory` stores undo/redo snapshots
+
+**Key Methods:**
+- `toggleAiLayer()`, `setAllAiLayers()`, `toggleAiLayerGroup()`
+- `togglePsdLayer()`, `setAllPsdLayers()`, `togglePsdLayerGroup()`
+- `soloAiLayers()`, `soloPsdLayers()`
+- `invertVisibleLayers()`, `resetLayersToDefault()`
+- `undoLayerChange()`, `redoLayerChange()`
+- `exitSolo()`
 
 ---
 

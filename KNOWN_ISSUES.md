@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-25  
 **Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
-**Active Branch:** `engineering/autonomous-master-execution`
+**Active Branch:** `engineering/autonomous-master-execution`  
+**Current Commit:** `a4fa224`
 
 ---
 
@@ -61,7 +62,9 @@
 | **F-002** | JPEG temp file leak during active sessions | Cleanup in `closeDocument()`, `openUri()`, `onCleared()` | Phase 2A |
 | **F-003** | Localization parity (483 EN/NL keys) | Verified parity test | N3A complete |
 | **F-004** | DocumentIdentity hash collision tests | Added head/tail/middle collision tests | This session |
-**Git Branch:** `engineering/autonomous-master-execution`  \n**Git Commit:** `b66abf9` (refactor: documentRenderingParentJob)  \n**Working Tree:** Clean (all changes committed)","oldString":"**Git Branch:** `engineering/autonomous-master-execution`  \n**Current Commit:** `19560aa` (docs: update with P1 K-008 fix)  \n**Working Tree:** Clean","path":"C:\\Users\\artus\\.gemini\\antigravity\\scratch\\Vellum\\NEXT_SESSION_HANDOVER.md"})
+**Git Branch:** `engineering/autonomous-master-execution`  \n**Git Commit:** `b66abf9` (refactor: documentRenderingParentJob)  \n**Working Tree:** Clean (all changes committed)","oldString":"**Git Branch:** `engineering/autonomous-master-execution`  
+**Current Commit:** `a4fa224` (feat: extract LayerManager from DesignViewerViewModel)  
+**Working Tree:** Clean (all changes committed)","path":"C:\\Users\\artus\\.gemini\\antigravity\\scratch\\Vellum\\NEXT_SESSION_HANDOVER.md"})
 [Tool error]: Could not find oldString in C:\Users\\artus\\.gemini\\antigravity\\scratch\\Vellum\\NEXT_SESSION_HANDOVER.md. It must match exactly, including whitespace and indentation.
 
 [Assistant tool call]: read({"path":"C:\\Users\\artus\\.gemini\\antigravity\\scratch\\Vellum\\NEXT_SESSION_HANDOVER.md","limit":30,"offset":75})
@@ -90,11 +93,17 @@
 - [ ] S Pen / canvas performance tests
 
 ### Phase 2 (Refactoring)
-- [ ] Extract `LayerManager` from `DesignViewerViewModel`
+- [x] Extract `LayerManager` from `DesignViewerViewModel` ✅ **COMPLETED**
 - [ ] Extract `RenderPipeline` from `DesignViewerViewModel`
 - [ ] Extract `DocumentLoaderCoordinator` from `DesignViewerViewModel`
 - [ ] Replace 9 manual `Job?` fields with structured scopes
 - [ ] Fix `SupervisorJob` temp file leak pattern ✅ **COMPLETED**
+
+**Phase 2 Progress:**
+- P0 K-002 fixed: SupervisorJob temp file leak
+- P0 K-003 fixed: documentRenderingParentJob for structured concurrency
+- P0 K-001a fixed: LayerManager feature extraction (~600 lines reduced)
+- P1 K-008 fixed: DocumentIdentity hash collision tests
 
 ### Phase 3 (Testing)
 - [ ] Add `ZoomableCanvas` performance benchmark

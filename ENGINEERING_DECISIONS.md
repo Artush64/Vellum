@@ -1,7 +1,8 @@
 # Vellum — Engineering Decisions
 
 **Last Updated:** 2026-12-25  
-**Session:** Autonomous Master Engineering Execution — LayerManager Extraction
+**Session:** Autonomous Master Engineering Execution — LayerManager Extraction  
+**Current Commit:** `a4fa224`
 
 ---
 
