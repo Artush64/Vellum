@@ -226,10 +226,45 @@ override fun onCleared() {
 - Build environment requires manual intervention to kill competing processes
 - Full build verification (test + assembleDebug + assembleRelease) pending stable environment
 
-**Current Status:** Build verification **PARTIALLY BLOCKED** - Environment stability issue
-| Canvas zoom/pan at 120 Hz | ⏸️ BLOCKED | Device not connected |
+**Current Status:** Build verification **BLOCKED** - Two environment issues:
+
+1. **JVM Memory Issues** - Multiple Java processes competing for memory
+2. **Windows MAX_PATH Limitation** - Android resource compiler generates long locale paths
 
 ---
+
+## Windows MAX_PATH Limitation (Current Session - 2026-12-26)
+
+### Issue: Resource Compilation Fails with Long Paths
+
+**Command:** `.\gradlew.bat assembleDebug` / `testDebugUnitTest`
+
+**Symptoms:**
+- Build fails with `Resource compilation failed (values-xx\values-xx.xml (Het systeem kan het opgegeven pad niet vinden))`
+- Build fails with `Could not update .gradle\8.10.2\fileChanges\last-build.bin`
+- Intermediate directories like `values-b+sr+Latn`, `values-uz`, `values-km` exceed Windows MAX_PATH (260 chars)
+
+**Root Cause:**
+- Android resource compiler (`aapt2`) generates intermediate directories for all available locales
+- Full path like `app\build\intermediates\incremental\debug\mergeDebugResources\merged.dir\values-b+sr+Latn\values-b+sr+Latn.xml` exceeds 260 characters
+- Windows registry `LongPathsEnabled=1` is set, but Android Gradle Plugin doesn't use long path aware APIs
+- The `resourceConfigurations` setting in `defaultConfig` only affects final APK bundling, not intermediate compilation
+
+**Mitigation Attempts:**
+- ⚠️ Added `resourceConfigurations.add("en")` and `resourceConfigurations.add("nl")` to `defaultConfig` - **ineffective** for intermediate compilation
+- ⚠️ Added `aaptOptions.additionalParameters("--locale", "en", "--locale", "nl")` - **ineffective**, causes build failures
+- ⚠️ Drive letter mapping (`subst X:`) - **partially effective**, reduces path length but doesn't eliminate issue
+
+**Remaining Limitation:**
+- Full build verification (test + assembleDebug + assembleRelease + bundleRelease) **BLOCKED**
+- Windows MAX_PATH limitation requires project path shorter than ~180 characters for safe operation
+- Recommended workaround: Use `subst` drive mapping or move project to root of drive (e.g., `C:\Vellum`)
+
+**Current Status:** Build verification **BLOCKED** - Windows MAX_PATH limitation
+
+---
+
+## Build Artifacts (Previous Sessions)
 
 ## Build Artifacts (Previous Sessions)
 
