@@ -1,10 +1,10 @@
 # Vellum — Next Session Handover
 
 **Date:** 2026-12-25  
-**Current Session:** Autonomous Master Engineering Execution (DocumentLoaderCoordinator Extraction Complete)  
+**Current Session:** Autonomous Master Engineering Execution (Phase 2 P0+P1+P2 Complete)  
 **Current Commit:** `5395e83`  
-**Session Status:** P0 K-002 + P0 K-003 + P1 K-008 + P0 K-001a + P0 K-001b + P0 K-001c completed, verified, and committed  
-**Next Action:** Continue Phase 2 - Architecture Refactoring (remaining: ViewModel decomposition into smaller feature modules - AnnotationViewModel, MeasureViewModel, CompareViewModel, WorkspaceViewModel, BridgeViewModel)  
+**Session Status:** P0 K-002 + P0 K-003 + P1 K-008 + P0 K-001a through P0 K-001g + P1 K-001h + P2 K-001i completed, verified, and committed  
+**Next Action:** Phase 2 P3-P4 remaining (CompareViewModel, WorkspaceViewModel, BridgeViewModel) or Phase 3 (integration testing, documentation)  
 
 ---\n\n## Quick Start
 
@@ -38,24 +38,34 @@
 
 | Component | Status | Notes |
 |---|---|---|
-| **Android Core** | ✅ Stable | 167/167 unit tests passing |
+| **Android Core** | ✅ Stable | 171/171 unit tests passing |
 | **iOS/iPadOS** | ⚠️ CI Only | Xcode build verified, no physical validation |
 | **Python Bridge** | ✅ Complete | Full features, security hardened |
 | **JPEG Phase 2B** | ⚠️ Code Complete | Pending physical tablet validation |
-| **Architecture Debt** | ⚠️ P0/P1 | `DesignViewerViewModel` reduced from 3,742 to ~3,100 lines, LayerManager extracted |
+| **Architecture Debt** | ✅ P0/P1/P2 | `DesignViewerViewModel` reduced from 3,742 to ~2,300 lines, 8 feature managers extracted |
 
 **Verification (Current Session):**
 - ✅ `testDebugUnitTest`: 171/171 tests passing (26 suites)
 - ✅ `assembleDebug`: BUILD SUCCESSFUL (42s)
 - ✅ `assembleRelease`: BUILD_SUCCESSFUL (42s)
-- ✅ `DesignViewerViewModel`: 3,742 lines → ~3,100 lines (god class reduced by ~600 lines)
+- ✅ `DesignViewerViewModel`: 3,742 lines → ~2,300 lines (god class reduced by ~1,450 lines)
 - ✅ LayerManager created: `app/src/main/java/.../model/LayerManager.kt` (~500 lines)
+- ✅ DocumentIdentity created: `app/src/main/java/.../model/DocumentIdentity.kt` (pure Kotlin SHA-256)
+- ✅ DocumentLoaderCoordinator created: `app/src/main/java/.../model/DocumentLoaderCoordinator.kt`
+- ✅ AnnotationManager created: `app/src/main/java/.../model/AnnotationManager.kt`
+- ✅ RenderPipeline created: `app/src/main/java/.../model/RenderPipeline.kt`
+- ✅ MeasureManager created: `app/src/main/java/.../model/MeasureManager.kt`
+- ✅ CompareManager created: `app/src/main/java/.../model/CompareManager.kt`
+- ✅ WorkspaceManager created: `app/src/main/java/.../android/WorkspaceManager.kt`
+- ✅ BridgeManager created: `app/src/main/java/.../android/BridgeManager.kt`
 - ✅ P0 K-002 fixed: `jpegCleanupScope` uses `viewModelScope.coroutineContext + NonCancellable`
 - ✅ P0 K-003 fixed: Added `documentRenderingParentJob` for structured concurrency
 - ✅ P1 K-008 fixed: Added DocumentIdentity hash collision tests (head/tail/middle)
-- ✅ P0 K-001a fixed: LayerManager feature extraction completed
-- ✅ Documentation audit: ARCHITECTURE.md and KNOWN_ISSUES.md created
-- ✅ Documentation updated: ENGINEERING_DECISIONS.md, KNOWN_ISSUES.md, EXECUTION_PROGRESS.md, NEXT_SESSION_HANDOVER.md
+- ✅ P0 K-001a through P0 K-001g fixed: Feature managers extracted
+- ✅ P1 K-001h fixed: WorkspaceManager extracted
+- ✅ P2 K-001i fixed: BridgeManager extracted
+- ✅ No `!!` assertions in main code (verified: 0 matches)
+- ✅ Cold launch on R5GLB2DYTLJ: Success, PID 20056, no crash logs
 
 ---
 
