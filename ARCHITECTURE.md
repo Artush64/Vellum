@@ -3,7 +3,7 @@
 **Date:** 2026-12-25  
 **Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
 **Active Branch:** `engineering/autonomous-master-execution`  
-**Current Commit:** `1ec195e`
+**Current Commit:** `2597b5e`
 
 ---
 
@@ -171,6 +171,27 @@ Immutable state object owned by `DesignViewerViewModel`. Contains:
 - `setCalibration()`: Set scale calibration (persists to preferences)
 - `clearMeasure()`: Clear all measurement state
 - `clearDetectedScaleBar()`: Clear detected scale bar
+
+### 2.10 CompareManager (Feature-Scoped Manager)
+
+**Location:** `app/src/main/java/.../model/CompareManager.kt`
+
+**Responsibilities:**
+- Compare/revision state management (mode, split, overlay, offset)
+- Revision B bitmap loading
+- Diff bitmap computation and display
+
+**Key Methods:**
+- `setCompareMode()`: Change compare mode (SPLIT/OVERLAY/BLINK/DIFF)
+- `setCompareSplit()`: Update split view ratio
+- `setCompareOverlayAlpha()`: Update overlay transparency
+- `nudgeCompareOffset()`: Adjust alignment with small deltas
+- `resetCompareAlign()`: Reset offset to zero
+- `snapshotCompareBefore()`: Save the 'before' state for comparison
+- `setRevisionBBitmap()`: Set the Revision B bitmap
+- `setDiffBitmap()`: Set the computed diff bitmap
+- `clearCompareState()`: Clear all compare-related state
+- `computeDiffPixels()`: Delegate to RevisionDiffMath for pixel comparison
 
 ---
 
