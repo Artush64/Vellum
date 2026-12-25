@@ -1,9 +1,9 @@
 # Vellum — Next Session Handover
 
 **Date:** 2026-12-25  
-**Current Session:** Autonomous Master Engineering Execution (P0 Fix Complete)  
-**Session Status:** P0 K-002 SupervisorJob temp file leak fixed and verified  
-**Next Action:** Continue Phase 2 - Architecture Refactoring (next: ViewModel decomposition)  
+**Current Session:** Autonomous Master Engineering Execution (P0 + P1 Fixes Complete)  
+**Session Status:** P0 K-002 + P1 K-008 completed, verified, and committed  
+**Next Action:** Continue Phase 2 - Architecture Refactoring (remaining: ViewModel decomposition)  
 
 ---
 
@@ -78,15 +78,15 @@
 ## Git State
 
 **Current Branch:** `engineering/autonomous-master-execution`  
-**Current Commit:** `4dd20f0` (P0 fix: SupervisorJob → NonCancellable)  
+**Current Commit:** `19560aa` (docs: update with P1 K-008 fix)  
 **Working Tree:** Clean
 
 **Recent Commits:**
+- `19560aa` — docs: update with P1 K-008 fix
+- `a62b1ce` — test: add DocumentIdentity hash collision detection tests
+- `193ba1a` — docs: update NEXT_SESSION_HANDOVER.md with P0 fix completion
 - `4dd20f0` — P0 K-002 fix: SupervisorJob → NonCancellable for JPEG cleanup
 - `da4a5db` — Update EXECUTION_PROGRESS.md and NEXT_SESSION_HANDOVER.md
-- `7d29c83` — Update ENGINEERING_DECISIONS.md with coroutine lifecycle fix details
-- `034eb52` — Add ARCHITECTURE.md and KNOWN_ISSUES.md
-- `ccaf936` — PSD integer overflow fix
 
 ---
 
