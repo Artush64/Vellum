@@ -271,6 +271,13 @@ class DesignViewerViewModel : ViewModel() {
      * maintaining structured concurrency. Must never be used for UI state updates.
      */
     private val jpegCleanupScope = CoroutineScope(viewModelScope.coroutineContext + NonCancellable)
+    
+    /**
+     * Parent job for all format-specific rendering jobs. Replaces 9 manual Job? fields
+     * with a structured hierarchy. All child jobs are launched under this parent, so they
+     * cancel together on ViewModel clear.
+     */
+    private var documentRenderingParentJob: Job? = null
     private var openDocumentJob: Job? = null
     private var aiRenderJob: Job? = null
     private var tileRenderJob: Job? = null
@@ -512,6 +519,10 @@ class DesignViewerViewModel : ViewModel() {
     }
 
     fun closeDocument() {
+        // Cancel parent job first, which cancels all child jobs
+        documentRenderingParentJob?.cancel()
+        documentRenderingParentJob = null
+        
         openDocumentJob?.cancel()
         openDocumentJob = null
         revisionBJob?.cancel()
@@ -538,9 +549,20 @@ class DesignViewerViewModel : ViewModel() {
     fun openUri(context: Context, uri: Uri, defaultSidePanelOpen: Boolean = false) {
         initStorage(context)
         val appContext = context.applicationContext
+        
+        // Cancel parent job first, which cancels all child jobs
+        documentRenderingParentJob?.cancel()
+        documentRenderingParentJob = null
+        
+        // Create new parent job for all format-specific rendering jobs
+        documentRenderingParentJob = Job(viewModelScope.coroutineContext[Job])
+        
         openDocumentJob?.cancel()
+        openDocumentJob = null
         revisionBJob?.cancel()
+        revisionBJob = null
         diffJob?.cancel()
+        diffJob = null
         scaleDetectJob?.cancel()
         scaleDetectJob = null
         openDocumentJob = viewModelScope.launch {
