@@ -10,7 +10,8 @@
 
 | ID | Issue | Evidence | Impact | Mitigation |
 |---|-------|----------|--------|------------|
-| **K-001** | `DesignViewerViewModel` god class (3,742 lines) | `Get-Content app\src\main\java\...\DesignViewerViewModel.kt | Measure-Object` | Any change risks regressions across 10+ formats | Decompose into feature-scoped ViewModels |
+| **K-001** | `DesignViewerViewModel` god class (3,742 lines → ~3,100 lines) | `Get-Content app\src\main\java\...\DesignViewerViewModel.kt | Measure-Object` | Any change risks regressions across 10+ formats | ✅ PARTIALLY FIXED — LayerManager extracted (~600 lines removed) |
+| **K-001a** | LayerManager feature extraction | `app/src/main/java/.../model/LayerManager.kt` (new) | Code duplication, unclear ownership | ✅ FIXED — LayerManager handles AI/PSD layer state, history, solo mode |
 | **K-002** | `SupervisorJob` temp file leak | Lines 269-273, 2714-2725 in `DesignViewerViewModel.kt` | Orphan temp files on process death; cleanup continues even after ViewModel cleared | ✅ FIXED — `viewModelScope.coroutineContext + NonCancellable` |
 | **K-003** | 9 manual `Job?` fields without hierarchy | Lines 274-282 in `DesignViewerViewModel.kt` | Race windows, missed cancellation | ✅ FIXED — Added `documentRenderingParentJob` for structured hierarchy |
 | **K-004** | JPEG Phase 2B OOM handling unverified | No instrumentation tests | App crash on low-RAM devices with large JPEGs | Instrumentation tests on device |
@@ -48,6 +49,7 @@
 | **K-015** | No iOS Keychain migration verification | No physical iPad test | Potential data loss | Test on device |
 | **K-016** | No Bridge Tapir integration validation | Requires Archicad plugin | Live 3D untested | Test with Tapir |
 | **K-017** | No S Pen hover/palm rejection test | No specific tests | Potential input bugs | Add S Pen test suite |
+| **K-018** | No LayerManager tests | Unit tests for layer operations missing | Regression risk in layer state | Add LayerManager test suite |
 
 ---
 

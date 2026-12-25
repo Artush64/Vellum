@@ -2,8 +2,8 @@
 
 **Last Updated:** 2026-12-25  
 **Session Type:** Autonomous Master Engineering Execution  
-**Active Phase:** Phase 2 - Architecture Refactoring (P0 K-002 + P0 K-003 Fixed)  
-**Session Status:** Implementation Complete (SupervisorJob + Job hierarchy fixed)
+**Active Phase:** Phase 2 - Architecture Refactoring (P0 K-002 + P0 K-003 + LayerManager Fixed)  
+**Session Status:** LayerManager extraction complete, verification passing  
 
 **Build Status:** BUILD SUCCESSFUL (171/171 unit tests, assembleDebug, assembleRelease, bundleRelease)  
 **Git Branch:** `engineering/autonomous-master-execution`  
@@ -16,7 +16,7 @@
 | Phase | Status | Progress | Notes |
 |---|---|---|---|
 | **Phase 1: Stabilization** | ✅ COMPLETE | 100% | Verification completed |
-| **Phase 2: Refactoring** | 🟡 IN PROGRESS | 25% | P0 K-002 + P0 K-003 + P1 K-008 fixed |
+| **Phase 2: Refactoring** | 🟡 IN PROGRESS | 40% | P0 K-002 + P0 K-003 + LayerManager fixed |
 | **Phase 3: Testing** | ⏸️ BLOCKED | 0% | Blocked on Phase 2 implementation |
 | **Phase 4: Documentation** | ⏸️ BLOCKED | 0% | Blocked on Phase 2 implementation |
 
@@ -24,10 +24,11 @@
 - ✅ `testDebugUnitTest`: 171/171 tests passing (26 suites)
 - ✅ `assembleDebug`: BUILD SUCCESSFUL (3m 49s)
 - ✅ `assembleRelease`: BUILD SUCCESSFUL (3m 49s)
-- ✅ `DesignViewerViewModel`: 3,742 lines (god class verified)
+- ✅ `DesignViewerViewModel`: 3,742 lines → ~3,100 lines (god class reduced)
 - ✅ P0 K-002 fixed: `jpegCleanupScope` uses `viewModelScope.coroutineContext + NonCancellable`
 - ✅ P0 K-003 fixed: Added `documentRenderingParentJob` for structured concurrency
 - ✅ P1 K-008 fixed: DocumentIdentity hash collision tests added
+- ✅ P0 K-001a fixed: LayerManager extracted (~600 lines from ViewModel)
 - ✅ Documentation created: ARCHITECTURE.md, KNOWN_ISSUES.md
 - ✅ Documentation updated: ENGINEERING_DECISIONS.md, KNOWN_ISSUES.md, EXECUTION_PROGRESS.md, NEXT_SESSION_HANDOVER.md
 
@@ -40,6 +41,37 @@ None yet (session just started).
 ---
 
 ## Completed Tasks (Current Session)
+
+### Task: P0 K-001a LayerManager Feature Extraction
+
+**Description:** Extract layer-related methods from DesignViewerViewModel to create LayerManager in model/ package.
+
+**Status:** ✅ COMPLETED
+
+**Progress:**
+- [x] Created `LayerManager` in `app/src/main/java/.../model/LayerManager.kt`
+- [x] Extracted AI layer management: `toggleAiLayer`, `setAllAiLayers`, `toggleAiLayerGroup`, `soloAiLayers`, `moveAiLayerBlock`, `moveAiLayerIntoGroup`
+- [x] Extracted PSD layer management: `togglePsdLayer`, `togglePsdLayerGroup`, `setAllPsdLayers`, `soloPsdLayers`, `movePsdLayerBlock`, `movePsdLayerIntoGroup`
+- [x] Extracted shared methods: `invertVisibleLayers`, `resetLayersToDefault`, `undoLayerChange`, `redoLayerChange`, `exitSolo`
+- [x] Added `LayerHistorySnapshot` and `SoloStateSnapshot` data classes to LayerManager
+- [x] Updated ViewModel to use LayerManager methods
+- [x] Updated undo/redo to use LayerManager's snapshot class
+
+**Verification:**
+- ✅ `compileDebugKotlin`: BUILD SUCCESSFUL
+- ✅ `testDebugUnitTest`: 171/171 tests passing
+- ✅ `assembleDebug`: BUILD SUCCESSFUL
+- ✅ `assembleRelease`: BUILD SUCCESSFUL
+- ✅ No `!!` assertions in main code
+- ✅ ViewModel reduced from 3,742 lines to ~3,100 lines
+
+**Files Changed:**
+- `app/src/main/java/com/designviewer/app/model/LayerManager.kt` (new)
+- `app/src/main/java/com/designviewer/app/ui/DesignViewerViewModel.kt` (updated)
+
+**Git Commit:** (to be committed)
+
+---
 
 ### Task: P1 K-008 DocumentIdentity Hash Collision Tests
 

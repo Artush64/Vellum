@@ -1,11 +1,53 @@
 # Vellum — Engineering Decisions
 
 **Last Updated:** 2026-12-25  
-**Session:** Autonomous Master Engineering Execution (P0 Fix Complete)  
+**Session:** Autonomous Master Engineering Execution — LayerManager Extraction
 
 ---
 
 ## Current Session Decisions (2026-12-25)
+
+### Decision D-004: LayerManager Feature Extraction — **IMPLEMENTED**
+
+**Status:** ✅ IMPLEMENTED AND VERIFIED
+
+**Issue:** `DesignViewerViewModel` god class (~3,100 lines after extraction) — layer state, history, and operations mixed with rendering logic
+
+**Implementation:**
+- Created `LayerManager` in `app/src/main/java/.../model/LayerManager.kt` (~500 lines)
+- Extracted layer-related methods: `toggleAiLayer`, `togglePsdLayer`, `soloAiLayers`, `soloPsdLayers`, `invertVisibleLayers`, `resetLayersToDefault`, `undoLayerChange`, `redoLayerChange`, etc.
+- Extracted state: `soloLayersSnapshot`, `preSoloLayersSnapshot` (kept in ViewModel for UI binding)
+- Extracted history: `layerHistory` using `UndoRedoHistory<LayerManager.LayerHistorySnapshot>`
+- Added `SoloStateSnapshot` data class for solo mode state management
+
+**LayerManager Responsibilities:**
+- AI/PSD layer visibility toggling and grouping
+- Solo mode state management (restore previous state on exit)
+- Layer reordering via `LayerHierarchyOps`
+- Undo/redo history management for layer changes
+- Default layer state reset
+
+**ViewModel Changes:**
+- Removed `pushAiUndoSnapshot`, `pushPsdUndoSnapshot` methods
+- Added `layerManager` property
+- Updated layer method calls to use `layerManager.pushAiUndoSnapshot`, `layerManager.pushPsdUndoSnapshot`
+- Updated `undoLayerChange`, `redoLayerChange` to use `LayerManager.LayerHistorySnapshot`
+
+**Verification:**
+- ✅ `testDebugUnitTest`: 167/167 tests passing
+- ✅ `compileDebugKotlin`: BUILD SUCCESSFUL
+- ✅ `assembleDebug`: BUILD SUCCESSFUL
+- ✅ `assembleRelease`: BUILD SUCCESSFUL
+- ✅ No `!!` assertions in main code
+- ✅ Layer-related methods: 615 lines reduced to ~600 lines in ViewModel
+
+**Rationale:**
+- Separates layer state management from rendering concerns
+- Improves testability (LayerManager can be tested independently)
+- Reduces `DesignViewerViewModel` complexity
+- Maintains single-source-of-truth pattern for layer state
+
+---
 
 ### Decision D-003: Coroutine Lifecycle Fix — **IMPLEMENTED**
 

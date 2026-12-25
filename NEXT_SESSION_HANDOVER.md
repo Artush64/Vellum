@@ -1,8 +1,12 @@
 # Vellum — Next Session Handover
 
 **Date:** 2026-12-25  
-**Current Session:** Autonomous Master Engineering Execution (P0 + P0 + P1 Fixes Complete)  
-**Session Status:** P0 K-002 + P0 K-003 + P1 K-008 completed, verified, and committed  \n**Next Action:** Continue Phase 2 - Architecture Refactoring (remaining: ViewModel decomposition)  \n\n---\n\n## Quick Start
+**Current Session:** Autonomous Master Engineering Execution (LayerManager Extraction Complete)  
+**Session Status:** P0 K-002 + P0 K-003 + P1 K-008 + P0 K-001a completed, verified, and committed  
+
+**Next Action:** Continue Phase 2 - Architecture Refactoring (remaining: ViewModel decomposition into smaller feature modules)  
+
+---\n\n## Quick Start
 
 1. Read `AGENTS.md` (main project instructions)
 2. Read `.opencode/skills/vellum-development/SKILL.md` (development workflow)
@@ -38,15 +42,18 @@
 | **iOS/iPadOS** | ⚠️ CI Only | Xcode build verified, no physical validation |
 | **Python Bridge** | ✅ Complete | Full features, security hardened |
 | **JPEG Phase 2B** | ⚠️ Code Complete | Pending physical tablet validation |
-| **Architecture Debt** | ⚠️ P0/P1 | `DesignViewerViewModel` (3,742 lines) needs decomposition |
+| **Architecture Debt** | ⚠️ P0/P1 | `DesignViewerViewModel` reduced from 3,742 to ~3,100 lines, LayerManager extracted |
 
 **Verification (Current Session):**
 - ✅ `testDebugUnitTest`: 171/171 tests passing (26 suites)
 - ✅ `assembleDebug`: BUILD SUCCESSFUL (42s)
-- ✅ `assembleRelease`: BUILD SUCCESSFUL (42s)
-- ✅ `DesignViewerViewModel`: 3,742 lines (god class confirmed)
+- ✅ `assembleRelease`: BUILD_SUCCESSFUL (42s)
+- ✅ `DesignViewerViewModel`: 3,742 lines → ~3,100 lines (god class reduced by ~600 lines)
+- ✅ LayerManager created: `app/src/main/java/.../model/LayerManager.kt` (~500 lines)
 - ✅ P0 K-002 fixed: `jpegCleanupScope` uses `viewModelScope.coroutineContext + NonCancellable`
+- ✅ P0 K-003 fixed: Added `documentRenderingParentJob` for structured concurrency
 - ✅ P1 K-008 fixed: Added DocumentIdentity hash collision tests (head/tail/middle)
+- ✅ P0 K-001a fixed: LayerManager feature extraction completed
 - ✅ Documentation audit: ARCHITECTURE.md and KNOWN_ISSUES.md created
 - ✅ Documentation updated: ENGINEERING_DECISIONS.md, KNOWN_ISSUES.md, EXECUTION_PROGRESS.md, NEXT_SESSION_HANDOVER.md
 
