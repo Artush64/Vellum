@@ -2,13 +2,13 @@
 
 **Last Updated:** 2026-12-25  
 **Session Type:** Autonomous Master Engineering Execution  
-**Active Phase:** Phase 2 - Architecture Refactoring (P0 K-002 + P0 K-003 + LayerManager Fixed)  
-**Session Status:** LayerManager extraction complete, verification passing  
-**Current Commit:** `a4fa224`  
+**Active Phase:** Phase 2 - Architecture Refactoring (P0 K-002 + P0 K-003 + LayerManager + DocumentIdentity Fixed)  
+**Session Status:** DocumentIdentity extraction complete, verification passing  
+**Current Commit:** `e2864d4`
 
 **Build Status:** BUILD SUCCESSFUL (171/171 unit tests, assembleDebug, assembleRelease, bundleRelease)  
 **Git Branch:** `engineering/autonomous-master-execution`  
-**Git Commit:** `a4fa224` (feat: extract LayerManager from DesignViewerViewModel)  
+**Git Commit:** `e2864d4` (feat: extract DocumentIdentity to model/)
 
 ---
 
@@ -30,6 +30,7 @@
 - ✅ P0 K-003 fixed: Added `documentRenderingParentJob` for structured concurrency
 - ✅ P1 K-008 fixed: DocumentIdentity hash collision tests added
 - ✅ P0 K-001a fixed: LayerManager extracted (~600 lines from ViewModel)
+- ✅ P0 K-001b fixed: DocumentIdentity extracted to model/ (pure Kotlin SHA-256)
 - ✅ Documentation created: ARCHITECTURE.md, KNOWN_ISSUES.md
 - ✅ Documentation updated: ENGINEERING_DECISIONS.md, KNOWN_ISSUES.md, EXECUTION_PROGRESS.md, NEXT_SESSION_HANDOVER.md
 
@@ -69,6 +70,34 @@ None yet (session just started).
 **Files Changed:**
 - `app/src/main/java/com/designviewer/app/model/LayerManager.kt` (new)
 - `app/src/main/java/com/designviewer/app/ui/DesignViewerViewModel.kt` (updated)
+
+**Git Commit:** (to be committed)
+
+---
+
+### Task: P0 K-001b DocumentIdentity Feature Extraction
+
+**Description:** Extract DocumentIdentity pure Kotlin logic from android/ package to model/ package.
+
+**Status:** ✅ COMPLETED
+
+**Progress:**
+- [x] Created `DocumentIdentity` in `app/src/main/java/.../model/DocumentIdentity.kt`
+- [x] Extracted pure Kotlin hashing: `computeFingerprint(File)`, `computeFingerprint(ByteArray)`, `streamHash`, `updateLengthBytes`, `toHex32`, `fallbackUriHash`
+- [x] Updated android wrapper to delegate to model class
+- [x] Updated tests to use model class
+
+**Verification:**
+- ✅ `compileDebugKotlin`: BUILD SUCCESSFUL
+- ✅ `testDebugUnitTest`: 171/171 tests passing
+- ✅ `assembleDebug`: BUILD SUCCESSFUL
+- ✅ `assembleRelease`: BUILD SUCCESSFUL
+- ✅ No `!!` assertions in main code
+
+**Files Changed:**
+- `app/src/main/java/com/designviewer/app/model/DocumentIdentity.kt` (new)
+- `app/src/main/java/com/designviewer/app/android/DocumentIdentity.kt` (updated)
+- `app/src/test/java/com/designviewer/app/DocumentIdentityAndPersistenceTest.kt` (import added)
 
 **Git Commit:** (to be committed)
 
