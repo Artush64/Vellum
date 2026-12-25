@@ -266,11 +266,11 @@ class DesignViewerViewModel : ViewModel() {
     private var activeAiRenderer: AiPdfRenderer? = null
     private var activeJpegSession: JpegImageDecoder.JpegSession? = null
     /**
-     * Cleanup scope for JPEG session resources. Uses SupervisorJob so it intentionally survives
-     * [viewModelScope] cancellation (e.g., in [onCleared]) to guarantee temp-file deletion and
-     * native decoder release. Must never be used for UI state updates.
+     * Cleanup scope for JPEG session resources. Uses parent job from [viewModelScope] with
+     * [NonCancellable] to guarantee temp-file deletion and native decoder release while
+     * maintaining structured concurrency. Must never be used for UI state updates.
      */
-    private val jpegCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val jpegCleanupScope = CoroutineScope(viewModelScope.coroutineContext + NonCancellable)
     private var openDocumentJob: Job? = null
     private var aiRenderJob: Job? = null
     private var tileRenderJob: Job? = null

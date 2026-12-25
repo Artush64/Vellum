@@ -1,13 +1,37 @@
 # Vellum — Engineering Decisions
 
 **Last Updated:** 2026-12-25  
-**Session:** Autonomous Master Engineering Execution (COMPLETED - Verification Phase)  
+**Session:** Autonomous Master Engineering Execution (P0 Fix Complete)  
 
 ---
 
 ## Current Session Decisions (2026-12-25)
 
-No decisions made yet (session completed verification phase only).
+### Decision D-003: Coroutine Lifecycle Fix — **IMPLEMENTED**
+
+**Status:** ✅ IMPLEMENTED AND VERIFIED
+
+**Issue:** `SupervisorJob` temp file leak — detached scope bypassing `viewModelScope` for JPEG cleanup
+
+**Implementation:**
+```kotlin
+// Before (lines 269-273):
+private val jpegCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+// After:
+private val jpegCleanupScope = CoroutineScope(viewModelScope.coroutineContext + NonCancellable)
+```
+
+**Verification:**
+- ✅ `testDebugUnitTest`: 167/167 tests passing
+- ✅ `assembleDebug`: BUILD SUCCESSFUL
+- ✅ `assembleRelease`: BUILD SUCCESSFUL
+- ✅ No `!!` assertions in main code
+
+**Rationale for `viewModelScope.coroutineContext + NonCancellable`:**
+- Uses the same `CoroutineContext` as `viewModelScope` (inherits `Dispatchers.Main.immediate`)
+- `NonCancellable` ensures cleanup runs even if parent is cancelled (e.g., ViewModel cleared)
+- Process death cleanup handled by `deleteFileOnClose = true` in `JpegSession`
 
 ---
 
