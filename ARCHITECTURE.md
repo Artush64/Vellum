@@ -82,6 +82,22 @@ Immutable state object owned by `DesignViewerViewModel`. Contains:
 - `undoLayerChange()`, `redoLayerChange()`
 - `exitSolo()`
 
+### 2.5 DocumentIdentity (Feature-Scoped Manager)
+
+**Location:** `app/src/main/java/.../model/DocumentIdentity.kt`
+
+**Responsibilities:**
+- Pure Kotlin SHA-256 document fingerprinting
+- Fast streaming for large files (>1MB: head + tail + length)
+- Full hash for small files (≤1MB)
+
+**Key Methods:**
+- `computeFingerprint(File)`: File-based fingerprinting
+- `computeFingerprint(ByteArray)`: Bytes-based fingerprinting
+- Internal methods: `streamHash`, `updateLengthBytes`, `toHex32`, `fallbackUriHash`
+
+**Note:** Android wrapper in `android/DocumentIdentity.kt` adds URI-based fingerprinting.
+
 ---
 
 ## 3. Data Flow
