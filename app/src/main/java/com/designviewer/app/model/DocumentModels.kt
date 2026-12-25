@@ -29,6 +29,17 @@ data class PsdHeader(
     val colorMode: PsdColorMode
 )
 
+data class PsdChannelLocation(
+    val channelId: Int,
+    val offset: Long,
+    val length: Int
+)
+
+data class PsdCompositeLocation(
+    val offset: Long,
+    val length: Long
+)
+
 data class PsdLayer(
     val id: Int,
     val name: String,
@@ -41,7 +52,8 @@ data class PsdLayer(
     val initiallyVisible: Boolean,
     val image: RawImage?,
     val groupPath: List<String> = emptyList(),
-    val isGroupDivider: Boolean = false
+    val isGroupDivider: Boolean = false,
+    val channelLocations: List<PsdChannelLocation> = emptyList()
 ) {
     val width: Int get() = (right - left).coerceAtLeast(0)
     val height: Int get() = (bottom - top).coerceAtLeast(0)
@@ -50,8 +62,31 @@ data class PsdLayer(
 data class PsdDocument(
     val header: PsdHeader,
     val layers: List<PsdLayer>,
-    val compositeImage: RawImage?
+    val compositeImage: RawImage?,
+    val sourceFilePath: String? = null,
+    val compositeLocation: PsdCompositeLocation? = null,
+    val indexedPalette: ByteArray? = null
 ) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is PsdDocument) return false
+        return header == other.header &&
+            layers == other.layers &&
+            compositeImage == other.compositeImage &&
+            sourceFilePath == other.sourceFilePath &&
+            compositeLocation == other.compositeLocation &&
+            indexedPalette.contentEquals(other.indexedPalette)
+    }
+
+    override fun hashCode(): Int {
+        var result = header.hashCode()
+        result = 31 * result + layers.hashCode()
+        result = 31 * result + (compositeImage?.hashCode() ?: 0)
+        result = 31 * result + (sourceFilePath?.hashCode() ?: 0)
+        result = 31 * result + (compositeLocation?.hashCode() ?: 0)
+        result = 31 * result + (indexedPalette?.contentHashCode() ?: 0)
+        return result
+    }
     /**
      * Composites visible layers bottom-to-top using Porter-Duff SRC_OVER alpha blending.
      */

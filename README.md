@@ -73,6 +73,46 @@ Captured directly from an Android release build of the current development branc
 
 ---
 
+## Feature Gallery
+
+Native captures from the Android app on a Samsung Galaxy Tab S10+ (`2800 × 1752`), shown in English with Dark Studio and the Vellum Demo Pavilion project files.
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/gallery/01-home-library.png" alt="Home library showing architectural project files in Vellum" width="100%">
+      <br>
+      <sub><b>Home library — Manage architectural project files in one place.</b></sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/gallery/02-markup-measurement.png" alt="Annotated floor plan with a calibrated 1:50 measurement in Vellum" width="100%">
+      <br>
+      <sub><b>Markup &amp; measurement — Annotate drawings and take calibrated measurements.</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/gallery/03-revision-comparison.png" alt="Two architectural plan revisions compared in overlay mode" width="100%">
+      <br>
+      <sub><b>Revision comparison — Compare architectural revisions using overlay mode.</b></sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/gallery/04-review-pins.png" alt="Review pins sheet with contextual comments placed on a floor plan" width="100%">
+      <br>
+      <sub><b>Review pins — Place contextual comments directly on drawings.</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center" valign="top">
+      <img src="docs/screenshots/gallery/05-architectural-3d-review.png" alt="Architectural 3D model reviewed with grouped elements and layer visibility" width="80%">
+      <br>
+      <sub><b>3D review — Inspect architectural models with grouped elements and layer visibility.</b></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## Installation and Development
 
 ### Android (`app/`)
