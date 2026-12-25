@@ -3,7 +3,7 @@
 **Date:** 2026-12-25  
 **Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
 **Active Branch:** `engineering/autonomous-master-execution`  
-**Current Commit:** `a4fa224`
+**Current Commit:** `43f1e1d`
 
 ---
 
@@ -97,6 +97,24 @@ Immutable state object owned by `DesignViewerViewModel`. Contains:
 - Internal methods: `streamHash`, `updateLengthBytes`, `toHex32`, `fallbackUriHash`
 
 **Note:** Android wrapper in `android/DocumentIdentity.kt` adds URI-based fingerprinting.
+
+### 2.6 DocumentLoaderCoordinator (Feature-Scoped Manager)
+
+**Location:** `app/src/main/java/.../model/DocumentLoaderCoordinator.kt`
+
+**Responsibilities:**
+- Format detection and DocumentLoader.loadFromUri
+- Document fingerprinting via DocumentIdentity
+- Review bundle loading and saving
+- Recent files management (add, remove, pin, clear)
+
+**Key Methods:**
+- `loadDocumentFromUri()`: Load document + bundle from URI
+- `openDocumentByFingerprint()`: Open from fingerprint without re-parsing
+- `saveReviewBundle()`: Persist measurements, pins, viewpoints, bookmarks
+- `getRecentFiles()`, `clearUnpinnedRecentFiles()`, `togglePinRecent()`, `removeRecent()`
+
+**Note:** Android wrapper in `android/DocumentLoader.kt` handles file format detection and parsing.
 
 ---
 
