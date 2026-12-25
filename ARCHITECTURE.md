@@ -3,7 +3,7 @@
 **Date:** 2026-12-25  
 **Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
 **Active Branch:** `engineering/autonomous-master-execution`  
-**Current Commit:** `6b24739`
+**Current Commit:** `5395e83`
 
 ---
 
@@ -213,6 +213,23 @@ Immutable state object owned by `DesignViewerViewModel`. Contains:
 - `importWorkspaceZip()`: Import a workspace from a ZIP file
 
 Note: Workspace operations are Android-specific (require Context, stores).
+
+### 2.12 BridgeManager (Feature-Scoped Manager)
+
+**Location:** `app/src/main/java/.../android/BridgeManager.kt`
+
+**Responsibilities:**
+- Vellum Bridge file download
+- Archicad 3D live pull
+- Bridge discovery and status checking
+
+**Key Methods:**
+- `downloadToLocalFile()`: Download a file from Bridge to local directory
+- `pullLiveArchicad3D()`: Pull live 3D from Archicad via Tapir
+- `normalizeBaseUrl()`: Normalize Bridge base URL
+- `discoverBridges()`: Discover Bridge servers on local network
+
+Note: High-level operations requiring Context/ViewModel are delegated by ViewModel.
 
 ---
 

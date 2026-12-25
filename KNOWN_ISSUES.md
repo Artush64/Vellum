@@ -11,7 +11,7 @@
 
 | ID | Issue | Evidence | Impact | Mitigation |
 |---|-------|----------|--------|------------|
-| **K-001** | `DesignViewerViewModel` god class (3,742 lines → ~3,100 lines) | `Get-Content app\src\main\java\...\DesignViewerViewModel.kt | Measure-Object` | Any change risks regressions across 10+ formats | ✅ PARTIALLY FIXED — LayerManager, DocumentIdentity, DocumentLoaderCoordinator, AnnotationManager, RenderPipeline, MeasureManager, CompareManager, WorkspaceManager extracted (~1,400 lines removed) |
+| **K-001** | `DesignViewerViewModel` god class (3,742 lines → ~3,100 lines) | `Get-Content app\src\main\java\...\DesignViewerViewModel.kt | Measure-Object` | Any change risks regressions across 10+ formats | ✅ PARTIALLY FIXED — LayerManager, DocumentIdentity, DocumentLoaderCoordinator, AnnotationManager, RenderPipeline, MeasureManager, CompareManager, WorkspaceManager, BridgeManager extracted (~1,450 lines removed) |
 | **K-001a** | LayerManager feature extraction | `app/src/main/java/.../model/LayerManager.kt` (new) | Code duplication, unclear ownership | ✅ FIXED — LayerManager handles AI/PSD layer state, history, solo mode |
 | **K-001b** | DocumentIdentity feature extraction | `app/src/main/java/.../model/DocumentIdentity.kt` (new) | Android/Model coupling, no pure Kotlin tests | ✅ FIXED — Pure Kotlin SHA-256 logic extracted to model/ |
 | **K-001c** | DocumentLoaderCoordinator feature extraction | `app/src/main/java/.../model/DocumentLoaderCoordinator.kt` (new) | Android/Model coupling, document loading logic | ✅ FIXED — Format detection, DocumentLoader, fingerprinting, review bundle loading extracted |
@@ -19,7 +19,7 @@
 | **K-001e** | RenderPipeline feature extraction | `app/src/main/java/.../model/RenderPipeline.kt` (new) | Android/Model coupling, renderer lifecycle management | ✅ FIXED — Renderer/session lifecycle management extracted |
 | **K-001f** | MeasureManager feature extraction | `app/src/main/java/.../model/MeasureManager.kt` (new) | Code duplication, unclear ownership | ✅ FIXED — Modes, points, calibration, scale detection extracted |
 | **K-001g** | CompareManager feature extraction | `app/src/main/java/.../model/CompareManager.kt` (new) | Code duplication, unclear ownership | ✅ FIXED — Compare mode, split, diff, Revision B loading extracted |
-| **K-001h** | WorkspaceManager feature extraction | `app/src/main/java/.../android/WorkspaceManager.kt` (new) | Code duplication, unclear ownership | ✅ FIXED — Workspace CRUD, document management, export/import extracted |
+| **K-001i** | BridgeManager feature extraction | `app/src/main/java/.../android/BridgeManager.kt` (new) | Code duplication, unclear ownership | ✅ FIXED — Download, pull Archicad 3D, discovery extracted |
 | **K-002** | `SupervisorJob` temp file leak | Lines 269-273, 2714-2725 in `DesignViewerViewModel.kt` | Orphan temp files on process death; cleanup continues even after ViewModel cleared | ✅ FIXED — `viewModelScope.coroutineContext + NonCancellable` |
 | **K-003** | 9 manual `Job?` fields without hierarchy | Lines 274-282 in `DesignViewerViewModel.kt` | Race windows, missed cancellation | ✅ FIXED — Added `documentRenderingParentJob` for structured hierarchy |
 | **K-004** | JPEG Phase 2B OOM handling unverified | No instrumentation tests | App crash on low-RAM devices with large JPEGs | Instrumentation tests on device |
