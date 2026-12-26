@@ -1,3 +1,5 @@
+<div align="center">
+
 # Vellum
 
 **An offline-first design and architecture review workspace for large tablets.**
@@ -8,7 +10,7 @@
 
 [Platforms](#platform-status) · [Formats & Features](#formats--features) · [Screenshots](#screenshots) · [Feature Gallery](#feature-gallery) · [Repository Structure](#repository-structure) · [Development](#installation--development) · [Testing](#testing--verification) · [Roadmap](#roadmap) · [Contributing](#contributing)
 
----
+</div>
 
 Architecture and design projects routinely span incompatible formats — vector drawings, layered raster artwork, layout publications, GIS overlays, and 3D models. **Vellum** brings viewing, layer inspection, stylus markup, calibrated measuring, revision comparison, and 3D review together in one calm, tablet-first workspace. Your files stay on your device, with **no cloud lock-in and no telemetry**.
 
@@ -24,7 +26,7 @@ Architecture and design projects routinely span incompatible formats — vector 
 | **Vellum for iPad** | [`iosApp/`](iosApp/) | **Early development** | SwiftUI, PDFKit, PencilKit, SceneKit, ModelIO. Built & tested in GitHub Actions CI; physical iPad runtime check pending. |
 | **Vellum Bridge** | [`companion/`](companion/) | **Optional desktop helper** | Python 3.11 (stdlib-only) LAN helper to sync files and import live 3D geometry from Archicad via Tapir. |
 
----
+### Mark up
 
 ## Formats & Features
 
@@ -52,23 +54,30 @@ Architecture and design projects routinely span incompatible formats — vector 
 - **Bilingual & dual-theme** — full English and Dutch (default) localization parity, plus **Dark Studio** and **Light Studio** themes.
 - **Optional Vellum Bridge** — local-Wi-Fi file sync and live 3D import from Archicad via the open-source Tapir add-on (see [`companion/BRIDGE_SETUP.md`](companion/BRIDGE_SETUP.md)).
 
----
+| Component | Role | Maturity |
+| :--- | :--- | :--- |
+| **Android** (`app/`) | Primary tablet app | First-release platform; most complete implementation |
+| **iPadOS** (`iosApp/`) | Native SwiftUI app | Early MVP; not at Android parity |
+| **Vellum Bridge** (`companion/`) | Optional desktop companion | Working local helper; live Archicad streaming not yet fully validated |
 
-## Screenshots
+### Android: primary platform
 
 Captured from an Android build running on a Samsung Galaxy Tab S10+ (`SM-X820`, `2800 × 1752` landscape, Dutch UI) using non-sensitive repository sample fixtures.
 
-| Home Library & Format Filters | PDF Viewer (`sample_multipage.pdf`) |
-| :---: | :---: |
-| ![Home library with sample documents](docs/screenshots/01-home.png) | ![PDF viewer showing sample_multipage.pdf](docs/screenshots/03-pdf-viewer.png) |
-| **Nested Layers Panel (`sample_sublayers.ai`)** | **S Pen Sketching Toolbar** |
-| ![Hierarchical layers panel open on sample_sublayers.ai](docs/screenshots/04-layers.png) | ![Sketch and markup toolbar](docs/screenshots/05-sketch-review.png) |
-| **Calibrated Measurement Toolbar** | **3D Viewer (`sample_archicad_pavilion.dae`)** |
-| ![Measurement and calibration toolbar](docs/screenshots/06-measurement.png) | ![OpenGL ES 2.0 3D viewer showing sample_archicad_pavilion.dae](docs/screenshots/07-3d-viewer.png) |
-| **PSD Viewer (`sample.psd`)** | **Settings** |
-| ![PSD viewer showing sample.psd](docs/screenshots/08-psd-viewer.png) | ![Settings dialog with language, theme, S Pen, and backup options](docs/screenshots/09-settings.png) |
+| Format | Status | What to expect |
+| :--- | :--- | :--- |
+| PDF (`.pdf`) | Available | Multi-page viewing, zoom, page navigation and viewport-region rendering. |
+| Illustrator (`.ai`) | Available | PDF-compatible Illustrator files with nested OCG layer inspection, visibility/order editing and save or save-as support. |
+| Photoshop (`.psd`) | Available | Layer records, visibility/dimming, opacity, Solo, grouped controls and drag-and-drop reordering. |
+| InDesign (`.indd`) | Preview | Embedded page previews plus an inspector for overview, swatches, fonts and links. Page fidelity depends on the previews InDesign saved. |
+| InDesign Markup (`.idml`) | Available | In-memory package reading for spreads, pages and text-frame search and copying. |
+| SVG (`.svg`) | Available | Offline Android Canvas rendering. |
+| TIFF (`.tif`, `.tiff`) | Available | Uncompressed, LZW, JPEG, Deflate and PackBits compression. |
+| JPEG (`.jpg`, `.jpeg`) | Implemented; high-resolution UI pending | Format detection, EXIF orientation, sampled base decoding, region-tile decoding and tile sessions are implemented. The image pane currently shows only the sampled base bitmap (capped at 2560 px on the longest edge), and the touch loupe samples that base; it does not yet request or display the high-resolution region tiles while zooming. |
+| 3D (`.dae`, `.obj`, `.stl`, `.glb`) | Available; hardware validation ongoing | OpenGL ES 2.0 viewer with camera presets, projection, shading, lighting, part visibility, category grouping, section plane, picking and 3D measuring. Full visual and ergonomic validation on real-world models continues. |
+| Archicad (`.pln`, `.pla`) | Preview only | Embedded preview and metadata extraction; closed formats are not parsed as native geometry. Convert to DAE/OBJ or use the Bridge for live geometry. |
 
----
+### iPadOS: early implementation
 
 ## Feature Gallery
 
@@ -141,26 +150,34 @@ Vellum/
 
 ## Installation & Development
 
-### Android (`app/`)
+It is an early MVP and **not** at Android parity: it has no AI/PSD layer inspector, calibrated measuring, GIS overlays, review pins or JPEG support, and no dedicated glTF/GLB loader (`.glb` has not been verified to load). It has not been runtime-verified on a physical iPad.
 
 **Requirements:** JDK 17, Android SDK (`compileSdk = 35`, `targetSdk = 35`, `minSdk = 26`).
 
 ```bash
-# Run JVM unit tests
+# JVM unit tests
 ./gradlew testDebugUnitTest --no-daemon
 
-# Build debug APK
+# Debug APK
 ./gradlew assembleDebug --no-daemon
 
-# Build release APK and App Bundle (R8 minified)
+# Minified release APK and Play Store App Bundle
 ./gradlew assembleRelease bundleRelease --no-daemon
 ```
 
 On Windows PowerShell, use `.\gradlew.bat` instead of `./gradlew`. Release signing reads `keystore.properties` (ignored by Git) or the `VELLUM_KEYSTORE_PATH`, `VELLUM_STORE_PASSWORD`, `VELLUM_KEY_ALIAS`, and `VELLUM_KEY_PASSWORD` environment variables.
 
-### Vellum Bridge (`companion/`)
+Building locally requires macOS, Xcode and XcodeGen. From `iosApp/`:
 
-Requires Python 3.11 (standard library only):
+```bash
+xcodegen generate
+```
+
+Then open the generated `Vellum.xcodeproj` in Xcode and run the `Vellum` scheme. The repository also includes the [iPadOS workflow](.github/workflows/ios-build.yml), which generates the project, runs `VellumTests` on an iOS Simulator and uploads an unsigned `Vellum-iPadOS.ipa` artifact.
+
+### Vellum Bridge
+
+Requires Python 3.11 (standard library only). From the repository root:
 
 ```bash
 python companion/vellum_bridge.py --port 8765 --no-browser
@@ -168,11 +185,11 @@ python companion/vellum_bridge.py --port 8765 --no-browser
 
 See [`companion/BRIDGE_SETUP.md`](companion/BRIDGE_SETUP.md) for Wi-Fi pairing, LAN discovery, and Archicad Tapir instructions.
 
-### Vellum for iPad (`iosApp/`)
+## Development status and roadmap
 
 Building locally requires **macOS**, **Xcode**, and **XcodeGen** (`iosApp/project.yml`). Alternatively, GitHub Actions ([`.github/workflows/ios-build.yml`](.github/workflows/ios-build.yml)) builds on `macos-15`, runs `VellumTests`, and uploads an unsigned `Vellum-iPadOS.ipa` artifact. See [`docs/STORE_RELEASE_GUIDE.md`](docs/STORE_RELEASE_GUIDE.md) for sideloading notes.
 
----
+## Documentation and contributing
 
 ## Testing & Verification
 
@@ -186,9 +203,11 @@ Building locally requires **macOS**, **Xcode**, and **XcodeGen** (`iosApp/projec
 
 *Pending manual hardware checks:* physical S Pen feel/latency tuning, live end-to-end Archicad + Tapir Wi-Fi streaming, very large real-world CAD sheets, and physical iPad runtime testing.
 
----
+- **Report a problem:** open an issue with the file format, platform and OS version, what you expected and the steps to reproduce it. Do not attach confidential drawings.
+- **Propose code:** fork the repository, create a focused branch, follow the conventions in [AGENTS.md](AGENTS.md), run the relevant tests, and open a pull request describing what changed and how it was verified.
+- **Keep secrets out of Git:** never commit keystores, `keystore.properties`, API keys or personal documents. Use the untracked local signing configuration or environment variables for release builds.
 
-## Roadmap
+## Licence
 
 1. **Public repo polish & release PR** — merge reviewed branch into `main` and prepare tagged releases.
 2. **Hardware QA pass** — hands-on S Pen, 3D section-plane, and live Archicad/Tapir validation.
