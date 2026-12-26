@@ -170,6 +170,33 @@ object BatchExporter {
     }
 
     /**
+     * Deletes temporary files from the batch export cache directory.
+     * Should be called after batch export completes to clean up temporary files
+     * in context.cacheDir/shared_exports.
+     */
+    fun cleanupTempFiles(context: Context) {
+        cleanupTempFiles(File(context.cacheDir, "shared_exports"))
+    }
+
+    /**
+     * Internal cleanup function that deletes files from the given directory.
+     * Exposed for testing purposes.
+     */
+    internal fun cleanupTempFiles(shareDir: File) {
+        if (shareDir.exists()) {
+            runCatching {
+                shareDir.listFiles()?.forEach { file ->
+                    runCatching {
+                        if (file.isFile && !file.delete()) {
+                            android.util.Log.w("VellumBatch", "Failed to delete batch export temp file: ${file.name}")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * Packs [files] into a ZIP archive at [destZip], deduplicating collisions and skipping missing files.
      * Pure JVM API so it is directly unit-testable.
      */

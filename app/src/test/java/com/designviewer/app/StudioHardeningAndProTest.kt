@@ -31,6 +31,7 @@ import com.designviewer.app.ui.i18n.EnglishStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -323,6 +324,54 @@ class StudioHardeningAndProTest {
             assertEquals("PDF_CONTENT_A", entries["Plan.pdf"])
             assertEquals("PDF_CONTENT_B", entries["Plan_2.pdf"])
         }
+    }
+
+    @Test
+    fun cleanupTempFilesDeletesBatchExportCacheDirectoryFiles() {
+        val cacheDir = tempFolder.newFolder("cache")
+        val shareDir = File(cacheDir, "shared_exports").apply { mkdirs() }
+        
+        // Create temp files in the share directory
+        val tempFile1 = File(shareDir, "temp1.pdf").apply { writeText("TEMP1") }
+        val tempFile2 = File(shareDir, "temp2.pdf").apply { writeText("TEMP2") }
+        val tempFile3 = File(shareDir, "temp3.png").apply { writeText("TEMP3") }
+        
+        // Create a subdirectory that should NOT be deleted
+        val subDir = File(shareDir, "subdir").apply { mkdirs() }
+        val subFile = File(subDir, "nested.pdf").apply { writeText("NESTED") }
+        
+        // Verify files exist before cleanup
+        assertTrue(tempFile1.exists())
+        assertTrue(tempFile2.exists())
+        assertTrue(tempFile3.exists())
+        assertTrue(subFile.exists())
+        
+        // Call cleanup - this should only delete files, not subdirectories
+        BatchExporter.cleanupTempFiles(shareDir)
+        
+        // Verify temp files were deleted
+        assertFalse(tempFile1.exists())
+        assertFalse(tempFile2.exists())
+        assertFalse(tempFile3.exists())
+        
+        // Verify subdirectory still exists (cleanup only deletes files)
+        assertTrue(subDir.exists())
+        assertTrue(subFile.exists())
+        
+        // Verify share directory still exists (cleanup doesn't delete the directory itself)
+        assertTrue(shareDir.exists())
+    }
+
+    @Test
+    fun cleanupTempFilesHandlesMissingDirectoryGracefully() {
+        val cacheDir = tempFolder.newFolder("cache")
+        val shareDir = File(cacheDir, "shared_exports")
+        
+        // Ensure the directory doesn't exist
+        assertFalse(shareDir.exists())
+        
+        // Call cleanup on non-existent directory - should not throw
+        BatchExporter.cleanupTempFiles(shareDir)
     }
 
     @Test
