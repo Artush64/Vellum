@@ -7,6 +7,16 @@
 
 ## [Unreleased] - 2026-12-26
 
+### Fixed — Independent Code Review Findings (12/12 Resolved)
+
+- **Critical:** Fixed `DvFastExitDialog` soft-lock when `onDismissRequest` is a no-op (e.g. `BatchExportDialog` while `isRunning`) by adding `canDismiss` + `rememberUpdatedState` and forwarding `dismissOnBackPress`/`dismissOnClickOutside`.
+- **Major:** Fixed `RevealOverlay` so `Model3D` (`GLSurfaceView`) skips `clipPath` and `graphicsLayer` animations on close as well as open (`enableRevealAnimation`/`enableBendingZoom` predicates on `shown`).
+- **Major:** Unmounted `HomeScreen` once `RevealOverlay` settles opaque (prevents TalkBack/keyboard focus leaks, background skeleton pulses, and thumbnail retention).
+- **Major:** Moved `progress.value` read inside `graphicsLayer {}` in `RevealOverlay` with `derivedStateOf` to eliminate per-frame recomposition of the entire viewer.
+- **Major:** Computed `displayedFiles`, `pinnedCarouselFiles`, `mainSectionFiles`, and `mainSectionTitle` inside `SectionTransition` from `activeNav` (eliminates content flash on tab switches).
+- **Major:** Filtered/clamped `DvSlider` magnetic detents to `valueRange` (fixing `Model3DViewerPane` `2f..98f`) and detected exact detent hits for haptics.
+- **Minor:** Fixed `ToolRail` traveling tooltip scroll offset, snap on first hover, and `DisposableEffect` hover cleanup; skipped `staggerIn` for `index > 8`; attached `logoModifier` to drawer button in portrait/narrow mode; stripped UTF-8 BOM from 6 files; removed unused imports/parameters and dead `pulseConfirm`; restored `SettingsDialog` `500.dp` single-column width cap.
+
 ### Added — Post-Motion Cleanup, JPEG Phase 2A Gaps, K-005/K-006 & Dialog Polish
 
 - **Repo & Docs Cleanup:** Removed stale untracked `VellumTransitions.kt` and `hs_err_pid*.log`/`replay_pid*.log` dumps; cleaned corrupted lines from `KNOWN_ISSUES.md`.

@@ -2,7 +2,6 @@ package com.designviewer.app.ui
 
 import androidx.activity.compose.BackHandler
 import android.net.Uri
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -13,7 +12,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -202,6 +200,7 @@ private fun DesignViewerContent(
     var firstLaunchGuideTriggered by rememberSaveable { mutableStateOf(false) }
     var activeMenu by rememberSaveable { mutableStateOf(ActiveFloatingMenu.NONE) }
     var revealOrigin by remember { mutableStateOf(Offset.Unspecified) }
+    var isViewerSettledOpaque by remember { mutableStateOf(false) }
 
     val hasOpenSheetOrDialog = showExportDialog || showSettingsDialog || showGuideDialog ||
         showBridgeDialog != null || showRegisterSheet || showPinsSheet ||
@@ -417,7 +416,8 @@ private fun DesignViewerContent(
                 true
             }
     ) {
-        // ---- Base Layer: HomeScreen always beneath circular RevealOverlay for Document Canvas ----
+        // ---- Base Layer: HomeScreen unmounted once viewer settles opaque (prevents focus/animation leaks) ----
+        if (!isViewerSettledOpaque || state.document == null) {
         HomeScreen(
             recentFiles = state.recentFiles,
             thumbnailRevision = state.thumbnailRevision,
@@ -452,11 +452,14 @@ private fun DesignViewerContent(
             onRevealOrigin = { revealOrigin = it },
             logoModifier = logoModifier
         )
+        }
 
         RevealOverlay(
             target = state.document,
             origin = revealOrigin,
-            enableBendingZoom = state.document !is LoadedDesignDocument.Model3D
+            enableRevealAnimation = { it !is LoadedDesignDocument.Model3D },
+            enableBendingZoom = { it !is LoadedDesignDocument.Model3D },
+            onSettledOpaqueChanged = { isViewerSettledOpaque = it }
         ) { targetDoc ->
             when (targetDoc) {
 

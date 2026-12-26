@@ -57,11 +57,13 @@ fun SettingsDialog(
     val strings = LocalStrings.current
     val colors = LocalDvColors.current
 
+    val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val isWideDialog = screenWidthDp >= 688
     DvFastExitDialog(
         onDismissRequest = onDismiss,
         surfaceModifier = Modifier
             .padding(horizontal = 24.dp, vertical = 20.dp)
-            .widthIn(min = 340.dp, max = 720.dp)
+            .widthIn(min = 340.dp, max = if (isWideDialog) 720.dp else 500.dp)
             .testTag(DvTestTags.SETTINGS_DIALOG)
     ) { requestDismiss ->
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {

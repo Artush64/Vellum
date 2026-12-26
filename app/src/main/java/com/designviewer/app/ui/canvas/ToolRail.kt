@@ -2,6 +2,7 @@ package com.designviewer.app.ui.canvas
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -69,7 +70,6 @@ import com.designviewer.app.ui.theme.DvType
 import com.designviewer.app.ui.theme.LocalDvColors
 import com.designviewer.app.ui.theme.LocalDvMotion
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -104,6 +104,8 @@ fun ToolRail(
         label = "toolRailIndicatorY"
     )
 
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
     var hoveredIndex by remember { mutableStateOf<Int?>(null) }
     var longPressedIndex by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(longPressedIndex) {
@@ -113,12 +115,22 @@ fun ToolRail(
         }
     }
     val activeTipIndex = hoveredIndex ?: longPressedIndex
-    val tipTargetY = (DvSpacing.railButton + itemGap) * (activeTipIndex ?: 0)
-    val tipOffsetY by animateDpAsState(
-        targetValue = tipTargetY,
-        animationSpec = motion.snappySpring(),
-        label = "travelingTooltipY"
-    )
+    val stepPx = with(density) { (DvSpacing.railButton + itemGap).toPx() }
+    val tipAnimY = remember { Animatable(0f) }
+    var hadActiveTip by remember { mutableStateOf(false) }
+    LaunchedEffect(activeTipIndex, motion.reduced) {
+        if (activeTipIndex != null) {
+            val targetPx = stepPx * activeTipIndex
+            if (!hadActiveTip || motion.reduced) {
+                tipAnimY.snapTo(targetPx)
+            } else {
+                tipAnimY.animateTo(targetPx, motion.snappySpring())
+            }
+            hadActiveTip = true
+        } else {
+            hadActiveTip = false
+        }
+    }
 
     Box(modifier = modifier) {
         DvFloatingSurface(
@@ -127,7 +139,7 @@ fun ToolRail(
         ) {
             Box(
                 modifier = Modifier
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(8.dp)
             ) {
                 // Sliding active pill indicator behind the tool buttons
@@ -170,9 +182,8 @@ fun ToolRail(
 
         // Single shared Traveling Tooltip beside the rail on S Pen hover or long-press
         if (activeTipIndex != null && activeTipIndex in items.indices) {
-            val density = LocalDensity.current
             val tipOffsetX = with(density) { (if (onRightSide) -64.dp else 64.dp).toPx().roundToInt() }
-            val tipOffsetYPx = with(density) { (8.dp + tipOffsetY).toPx().roundToInt() }
+            val tipOffsetYPx = (with(density) { 8.dp.toPx() } + tipAnimY.value - scrollState.value).roundToInt()
             Popup(
                 alignment = if (onRightSide) Alignment.TopEnd else Alignment.TopStart,
                 offset = IntOffset(tipOffsetX, tipOffsetYPx),
@@ -228,6 +239,9 @@ private fun ToolRailItem(
 
     LaunchedEffect(isHovered) {
         onHoverChanged(isHovered)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onHoverChanged(false) }
     }
 
     val targetBg = when {

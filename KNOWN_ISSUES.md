@@ -1,4 +1,4 @@
-﻿# Vellum — Known Issues & Technical Debt
+# Vellum — Known Issues & Technical Debt
 
 **Date:** 2026-12-26  
 **Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  

@@ -1,4 +1,4 @@
-﻿package com.designviewer.app.ui.i18n
+package com.designviewer.app.ui.i18n
 
 val DutchStrings = AppStrings(
     appName = "Vellum",

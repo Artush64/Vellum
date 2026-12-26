@@ -272,6 +272,7 @@ fun HomeScreen(
                 onOpenGuide = onOpenGuide,
                 onOpenBatchExport = onOpenBatchExport,
                 onRevealOrigin = onRevealOrigin,
+                logoModifier = logoModifier,
                 onResetFilters = {
                     searchQuery = ""
                     selectedFormat = null
@@ -395,6 +396,7 @@ private fun HomeMainContent(
     onOpenGuide: () -> Unit,
     onOpenBatchExport: () -> Unit = {},
     onRevealOrigin: (Offset) -> Unit = {},
+    logoModifier: Modifier = Modifier,
     onResetFilters: () -> Unit
 ) {
     val colors = LocalDvColors.current
@@ -478,7 +480,8 @@ private fun HomeMainContent(
                     icon = androidx.compose.material.icons.Icons.Default.Menu,
                     contentDescription = strings.expandSidebar,
                     size = DvIconButtonSize.LARGE,
-                    onClick = onOpenDrawer
+                    onClick = onOpenDrawer,
+                    modifier = logoModifier
                 )
             }
 
@@ -544,7 +547,7 @@ private fun HomeMainContent(
                             selected = selectedFormat == null,
                             onClick = { onSelectFormat(null) }
                         )
-                        populatedFormats.forEachIndexed { idx, fmt ->
+                        populatedFormats.forEach { fmt ->
                             val cnt = formatCounts[fmt] ?: 0
                             FormatFilterPill(
                                 label = shortFormatCode(fmt),
@@ -580,6 +583,25 @@ private fun HomeMainContent(
         // ---- 3. Main Gallery / Compact List / Empty State ----
         val motion = LocalDvMotion.current
         SectionTransition(section = selectedNav, modifier = Modifier.weight(1f)) { activeNav ->
+            val displayedFiles = remember(recentFiles, activeNav, selectedFormat, searchQuery, sortOption) {
+                filterAndSortHomeFiles(recentFiles, activeNav, selectedFormat, searchQuery, sortOption)
+            }
+            val pinnedCarouselFiles = remember(displayedFiles, activeNav) {
+                if (activeNav == HomeNavSection.ALL) displayedFiles.filter { it.isPinned } else emptyList()
+            }
+            val mainSectionFiles = remember(displayedFiles, activeNav) {
+                when (activeNav) {
+                    HomeNavSection.ALL -> displayedFiles.filterNot { it.isPinned }
+                    HomeNavSection.PINNED, HomeNavSection.RECENT -> displayedFiles
+                    HomeNavSection.PROJECTS -> emptyList()
+                }
+            }
+            val mainSectionTitle = when (activeNav) {
+                HomeNavSection.ALL -> strings.recentFilesSection
+                HomeNavSection.PINNED -> strings.pinnedFilesSection
+                HomeNavSection.RECENT -> strings.recentFilesSection
+                HomeNavSection.PROJECTS -> strings.projectsNav
+            }
             if (activeNav == HomeNavSection.PROJECTS) {
                 HomeProjectsView(
                     workspaces = workspaces,
@@ -707,7 +729,7 @@ private fun HomeMainContent(
                                         style = DvType.sectionHeading,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    if (selectedNav == HomeNavSection.RECENT && recentFiles.any { !it.isPinned }) {
+                                    if (activeNav == HomeNavSection.RECENT && recentFiles.any { !it.isPinned }) {
                                         DvTextButton(
                                             text = strings.clearUnpinnedRecents,
                                             onClick = onClearRecents,
@@ -735,7 +757,7 @@ private fun HomeMainContent(
                                         )
                                 )
                             }
-                            if (selectedNav == HomeNavSection.ALL && mainSectionFiles.size in 1..3 && searchQuery.isBlank() && selectedFormat == null) {
+                            if (activeNav == HomeNavSection.ALL && mainSectionFiles.size in 1..3 && searchQuery.isBlank() && selectedFormat == null) {
                                 item(key = "grid_open_dashed_tile") {
                                     DashedOpenFileCard(
                                         label = strings.openAFile,
@@ -1237,7 +1259,6 @@ private fun HomeEmptyState(
     onExportWorkspaceZip: (ProjectWorkspace) -> Unit = {},
     onImportWorkspaceZip: () -> Unit = {},
     onRelinkDocument: (String, WorkspaceDocumentRef) -> Unit = { _, _ -> },
-    logoModifier: Modifier = Modifier,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current

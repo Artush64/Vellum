@@ -54,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -666,12 +667,20 @@ fun DvSlider(
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float> = 0f..100f,
     valueLabel: String? = "${value.roundToInt()}%",
-    magneticDetents: List<Float> = listOf(0f, 25f, 50f, 75f, 100f),
+    magneticDetents: List<Float>? = null,
     magneticThreshold: Float = 2.5f,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
     val haptic = LocalHapticFeedback.current
+    val validDetents = remember(magneticDetents, valueRange) {
+        val rawDetents = magneticDetents ?: if (valueRange == 0f..100f) {
+            listOf(0f, 25f, 50f, 75f, 100f)
+        } else {
+            emptyList()
+        }
+        rawDetents.filter { it in valueRange }
+    }
     var lastDetent by remember { mutableStateOf<Float?>(null) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -680,8 +689,9 @@ fun DvSlider(
         Slider(
             value = value,
             onValueChange = { raw ->
-                val snapped = snapSliderToMagneticDetent(raw, magneticDetents, magneticThreshold)
-                val hitDetent = if (snapped != raw) snapped else null
+                val snapped = snapSliderToMagneticDetent(raw, validDetents, magneticThreshold)
+                    .coerceIn(valueRange.start, valueRange.endInclusive)
+                val hitDetent = validDetents.firstOrNull { kotlin.math.abs(snapped - it) < 0.001f }
                 if (hitDetent != null && hitDetent != lastDetent) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 }
@@ -847,6 +857,7 @@ fun DvAnimatedDialogSurface(
 @Composable
 fun DvFastExitDialog(
     onDismissRequest: () -> Unit,
+    canDismiss: Boolean = true,
     properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false),
     surfaceModifier: Modifier = Modifier,
     content: @Composable (requestDismiss: () -> Unit) -> Unit
@@ -854,6 +865,8 @@ fun DvFastExitDialog(
     val colors = LocalDvColors.current
     val motion = LocalDvMotion.current
     val scope = rememberCoroutineScope()
+    val latestOnDismiss by rememberUpdatedState(onDismissRequest)
+    val latestCanDismiss by rememberUpdatedState(canDismiss)
     val alphaAnim = remember { Animatable(if (motion.reduced) 1f else 0f) }
     val scaleAnim = remember { Animatable(if (motion.reduced) 1f else 0.95f) }
     var isExiting by remember { mutableStateOf(false) }
@@ -866,10 +879,10 @@ fun DvFastExitDialog(
     }
 
     val requestDismiss: () -> Unit = {
-        if (!isExiting) {
+        if (latestCanDismiss && !isExiting) {
             if (motion.reduced) {
                 isExiting = true
-                onDismissRequest()
+                latestOnDismiss()
             } else {
                 isExiting = true
                 scope.launch {
@@ -877,7 +890,7 @@ fun DvFastExitDialog(
                     val s = launch { scaleAnim.animateTo(0.96f, tween(110, easing = FastOutSlowInEasing)) }
                     a.join()
                     s.join()
-                    onDismissRequest()
+                    latestOnDismiss()
                 }
             }
         }
@@ -885,7 +898,11 @@ fun DvFastExitDialog(
 
     Dialog(
         onDismissRequest = requestDismiss,
-        properties = properties
+        properties = DialogProperties(
+            dismissOnBackPress = canDismiss && properties.dismissOnBackPress,
+            dismissOnClickOutside = canDismiss && properties.dismissOnClickOutside,
+            usePlatformDefaultWidth = properties.usePlatformDefaultWidth
+        )
     ) {
         DvFloatingSurface(
             shape = DvShapes.panel,

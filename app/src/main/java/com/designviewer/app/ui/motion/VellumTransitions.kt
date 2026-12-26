@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -97,10 +98,10 @@ fun Modifier.circularReveal(progress: () -> Float, origin: () -> Offset): Modifi
         }
     }
 
-/** Element vervaagt in en schuift licht omhoog; [index] bepaalt de volgorde (gecapt op 8). */
+/** Element vervaagt in en schuift licht omhoog; [index] bepaalt de volgorde (overgeslagen boven 8 om scroll-gaten te voorkomen). */
 fun Modifier.staggerIn(index: Int): Modifier = composed {
     val reducedMotion = LocalDvMotion.current.reduced
-    if (reducedMotion) return@composed this
+    if (reducedMotion || index > 8) return@composed this
     val anim = remember { Animatable(0f) }
     val cappedIndex = index.coerceIn(0, 8)
     LaunchedEffect(Unit) {
@@ -331,7 +332,9 @@ fun Modifier.blurredPageSlide(
 fun <T : Any> RevealOverlay(
     target: T?,
     origin: Offset,
-    enableBendingZoom: Boolean = true,
+    enableRevealAnimation: (T) -> Boolean = { true },
+    enableBendingZoom: (T) -> Boolean = { true },
+    onSettledOpaqueChanged: (Boolean) -> Unit = {},
     content: @Composable (T) -> Unit
 ) {
     val reducedMotion = LocalDvMotion.current.reduced
@@ -339,7 +342,9 @@ fun <T : Any> RevealOverlay(
     val progress = remember { Animatable(if (target != null) 1f else 0f) }
 
     LaunchedEffect(target, reducedMotion) {
-        if (reducedMotion) {
+        val activeForAnim = target ?: shown
+        val animateReveal = !reducedMotion && (activeForAnim?.let(enableRevealAnimation) ?: false)
+        if (!animateReveal) {
             shown = target
             progress.snapTo(if (target != null) 1f else 0f)
             return@LaunchedEffect
@@ -353,10 +358,26 @@ fun <T : Any> RevealOverlay(
         }
     }
 
-    shown?.let {
-        val bendingModifier = if (enableBendingZoom && !reducedMotion && progress.value < 1f) {
-            val bending = computeBendingRevealTransform(progress.value, reducedMotion)
+    val isSettledOpaque by remember {
+        derivedStateOf { target != null && shown != null && progress.value >= 1f }
+    }
+    LaunchedEffect(isSettledOpaque) {
+        onSettledOpaqueChanged(isSettledOpaque)
+    }
+
+    val isAnimating by remember { derivedStateOf { progress.value < 1f } }
+
+    shown?.let { current ->
+        val useReveal = enableRevealAnimation(current) && !reducedMotion
+        val useBending = enableBendingZoom(current) && !reducedMotion
+        val revealMod = if (useReveal) {
+            Modifier.circularReveal({ progress.value }, { origin })
+        } else {
+            Modifier
+        }
+        val bendingMod = if (useBending && isAnimating) {
             Modifier.graphicsLayer {
+                val bending = computeBendingRevealTransform(progress.value, reducedMotion)
                 scaleX = bending.scale
                 scaleY = bending.scale
                 rotationX = bending.rotationX
@@ -369,28 +390,9 @@ fun <T : Any> RevealOverlay(
         Box(
             Modifier
                 .fillMaxSize()
-                .circularReveal({ progress.value }, { origin })
-                .then(bendingModifier)
-        ) { content(it) }
-    }
-}
-
-/**
- * Restrained 1-shot confirmation pulse when [trigger] increments.
- * Skipped when reduced motion is enabled.
- */
-fun Modifier.pulseConfirm(trigger: Int): Modifier = composed {
-    val reducedMotion = LocalDvMotion.current.reduced
-    if (reducedMotion || trigger <= 0) return@composed this
-    val scale = remember { Animatable(1f) }
-    LaunchedEffect(trigger) {
-        scale.snapTo(1f)
-        scale.animateTo(1.035f, tween(90, easing = FastOutSlowInEasing))
-        scale.animateTo(1f, tween(110, easing = FastOutSlowInEasing))
-    }
-    graphicsLayer {
-        scaleX = scale.value
-        scaleY = scale.value
+                .then(revealMod)
+                .then(bendingMod)
+        ) { content(current) }
     }
 }
 

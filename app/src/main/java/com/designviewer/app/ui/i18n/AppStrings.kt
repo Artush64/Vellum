@@ -1,4 +1,4 @@
-﻿package com.designviewer.app.ui.i18n
+package com.designviewer.app.ui.i18n
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.designviewer.app.model.AppLanguage

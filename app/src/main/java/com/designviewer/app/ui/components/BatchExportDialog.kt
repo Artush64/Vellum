@@ -88,7 +88,8 @@ fun BatchExportDialog(
     }
 
     DvFastExitDialog(
-        onDismissRequest = { if (!isRunning) onDismiss() },
+        onDismissRequest = onDismiss,
+        canDismiss = !isRunning,
         surfaceModifier = Modifier
             .padding(24.dp)
             .widthIn(min = 360.dp, max = 660.dp)
