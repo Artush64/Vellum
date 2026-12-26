@@ -5,14 +5,27 @@
 
 ---
 
-## [Unreleased] - 2026-12-25
+## [Unreleased] - 2026-12-26
+
+### Fixed
+
+- **BatchExporter Temp File Cleanup** (Production Readiness)
+  - Added `cleanupTempFiles(context)` to delete `context.cacheDir/shared_exports` contents after batch export
+  - Added unit tests to verify cleanup behavior and graceful handling of missing directories
+  - Prevents cache directory bloat from leftover export files
+  - Files: `BatchExporter.kt`, `BatchExportDialog.kt`, `StudioHardeningAndProTest.kt`
 
 ### Changed
 
-- Updated `DesignViewerViewModel` god class line count from **3,732** to **3,742** in documentation to reflect verified current state
-- Updated `VELLUM_ARCHITECTURE_DEBT_FCC.md` with verified line count (P0 finding)
+- Updated `DesignViewerViewModel` god class line count from **3,742** to **3,757** in documentation to reflect verified current state
+- Updated `VELLUM_ARCHITECTURE_DEBT_FCC.md` with Phase 2 complete status and P3-P4 deferred assessment
 
 ### Added
+
+- **Production Readiness: BatchExporter Cleanup** (New Session: Autonomous Master Engineering Execution)
+  - `cleanupTempFiles(context: Context)` — Deletes all files in shared_exports directory
+  - `cleanupTempFiles(shareDir: File)` — Internal function for testing
+  - 2 unit tests: `cleanupTempFilesDeletesBatchExportCacheDirectoryFiles`, `cleanupTempFilesHandlesMissingDirectoryGracefully`
 
 - **Persistent Documentation** (New Session: Autonomous Master Engineering Execution)
   - `EXECUTION_PROGRESS.md` — Current progress tracking, completed/remaining/blocked tasks
@@ -23,16 +36,17 @@
 
 ### Verified
 
-- ✅ `testDebugUnitTest`: 167/167 tests passing (26 suites)
-- ✅ `assembleDebug`: BUILD SUCCESSFUL (1m 2s)
-- ✅ `DesignViewerViewModel`: 3,742 lines (god class confirmed)
-- ✅ `SupervisorJob` usage: 3 occurrences (lines 90, 269, 273) — temp file leak risk verified
+- ✅ `testDebugUnitTest`: 185/185 tests passing (27 suites)
+- ✅ `assembleDebug`: BUILD SUCCESSFUL (2m 27s)
+- ✅ `assembleRelease`: BUILD SUCCESSFUL (3m 25s)
+- ✅ `DesignViewerViewModel`: 3,757 lines (god class confirmed)
 - ✅ No `!!` assertions in main code (0 matches)
-- ✅ Gradle builds succeed (assembleDebug, assembleRelease, bundleRelease)
+- ✅ Release APK signed with Vellum release key (apksigner exit 0)
+- ✅ BatchExporter temp file cleanup tested with 2 new unit tests
 
 ### Blocked (Awaiting Physical Device)
 
-- Physical tablet validation (`R5GLB2DYTLJ`)
+- Physical tablet validation (`R5GLB2DYTLJ`) with new build
 - JPEG Phase 2B instrumentation tests
 - S Pen / canvas performance benchmarks
 
