@@ -16,7 +16,7 @@
 | **Release APK** | ✅ SUCCESS | 2.48 MB with Vellum release signature verified (exit 0) |
 | **Release AAB** | ✅ SUCCESS | 5.49 MB built |
 | **Physical Tablet** | ✅ VERIFIED | Device R5GLB2DYTLJ connected, app running (PID 11765), no crashes |
-| **Clean Build** | ✅ SUCCESS | `clean assembleRelease` passed (5m 15s) |
+| **Clean Build** | ✅ SUCCESS | `clean assembleRelease` passed (3m 35s) |
 
 ---
 
@@ -69,7 +69,7 @@ Signer #1 certificate SHA-256 digest: 6944d9bea9cf5941a73e8c5d8bf2cd1111c866480a
 ## Git Status
 
 - **Branch:** `engineering/autonomous-master-execution`
-- **Commits:** `f2497b6`, `9672b2e`, `8a0f31c`, `ba7cfef`, `db085bd`, `1fa4abf`, `2b64e90`, `df24193`, `9878bfd`, `dc372b8`
+- **Commits:** `c5a83c5`, `5e64540`, `cd12bf7`, `0c6edbb`, `4f5f711`, `f2497b6`, `9672b2e`, `8a0f31c`, `ba7cfef`, `db085bd`, `1fa4abf`, `2b64e90`, `df24193`, `9878bfd`, `dc372b8`
 - **Files Changed (Current Session):** ProjectDataStore.kt, BatchExporter.kt, BatchExportDialog.kt, StudioHardeningAndProTest.kt, CHANGELOG.md, EXECUTION_PROGRESS.md, NEXT_SESSION_HANDOVER.md, VALIDATION_LOG.md
 
 ---
@@ -81,7 +81,7 @@ Signer #1 certificate SHA-256 digest: 6944d9bea9cf5941a73e8c5d8bf2cd1111c866480a
 | BatchExporter temp file cleanup | ✅ COMPLETE | 2 | `cleanupTempFiles()` deletes `shared_exports` contents |
 | JPEG temp file cleanup | ✅ VERIFIED | Existing | `JpegSession` properly manages cleanup via `NonCancellable` |
 | DocumentLoader temp cleanup | ✅ VERIFIED | Existing | Deletes temp files on success/error |
-| ProjectDataStore fsync | ✅ ADDED | Existing | FileChannel.force(true) ensures durability on power loss |
+| ProjectDataStore fsync | ✅ ADDED | All | FileChannel.force(true) ensures durability on power loss/crash |
 
 ---
 
