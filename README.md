@@ -32,7 +32,9 @@ To keep the project status transparent, capabilities are grouped by verification
 - **InDesign Markup (`.idml`)** — browse spreads and pages, search document text, and copy text directly.
 - **SVG (`.svg`)** — view scalable vector drawings and diagrams cleanly on your tablet.
 - **TIFF (`.tif`, `.tiff`)** — open common compressed and uncompressed architectural scans and raster plans.
+- **JPEG (`.jpg`, `.jpeg`)** — EXIF-aware orientation, sampled & tiled high-resolution decoding, magic-byte detection (overriding misleading extensions), and `docId`-based calibration.
 - **Works without an internet connection** — your files stay on your device, and you can open, inspect, mark up, measure, and export them offline.
+- **Stille Studio UI motion system** — calm, reduced-motion-compliant transitions (`LocalDvMotion.current.reduced`), tap-origin viewer reveal with Bending Photo Zoom, blurred page slides, fast-exit dialogs, traveling tool-rail tooltip, magnetic detent sliders, toggle squash, dot matrix loaders, skeleton handoff, and gap-opening layer reorder.
 - **English and Dutch interface & studio themes** — switch between English and Dutch (default) at any time, with both Dark Studio and Light Studio themes kept complete and consistent.
 - **Privacy & security** — saved Vellum Bridge PINs are stored in your device's secure storage, SVG files open with scripting disabled, and local Vellum Bridge connections are validated. *(See Technical & Security Notes below for implementation details.)*
 
@@ -47,10 +49,8 @@ To keep the project status transparent, capabilities are grouped by verification
 
 ### Planned or Under Development
 
-- **JPEG (`.jpg`, `.jpeg`) integration** — format detection, EXIF-aware decoding, and tiled zoom are actively in development on a feature branch (not yet completed or merged to `main`).
 - **Archicad `.pln` / `.pla` files** — closed proprietary format; currently limited to embedded preview display and `.dae` / Vellum Bridge export guidance.
-- **Android architecture decomposition** — splitting the monolithic `DesignViewerViewModel` into smaller, focused state holders.
-- **Android GitHub Actions CI** — automated unit-test and debug-build workflow (currently only iPadOS has a GitHub Actions workflow).
+- **Android architecture decomposition** — continuing to shrink `DesignViewerViewModel` beyond the extracted managers.
 - **iPadOS improvements** — page-anchored `PencilKit` markup on zoomed/scrolled PDFs, `.glb` loading, AI/PSD layer support, and runtime verification on a physical iPad.
 - **AI Project Assistant (deferred)** — backend groundwork exists, but the UI is intentionally disabled ("Coming soon") and out of scope for current releases.
 - **Obsidian Markdown export & public store releases** — planned future milestones for Google Play and the Apple App Store.

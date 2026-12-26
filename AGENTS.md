@@ -65,7 +65,7 @@ Set-Location 'C:\Users\artus\.gemini\antigravity\scratch\Vellum'
 
 ### Mandatory verification after every change
 
-1. `testDebugUnitTest`: all tests green (currently **119 tests / 26 suites**, 0 failures).
+1. `testDebugUnitTest`: all tests green (currently **184 tests / 31 suites**, 0 failures).
 2. `assembleDebug` + `assembleRelease` + `bundleRelease`: `BUILD SUCCESSFUL` (this includes lintVital + R8).
 3. `!!` scan: `Select-String -Path app\src\main\java\**\*.kt -Pattern '!!' -SimpleMatch` returns 0 matches.
 4. Copy the release artifacts:
@@ -264,27 +264,31 @@ Vellum/
 - Plugins: `context-mode@context-mode`, `claude-mem@thedotmack`, `superpowers@claude-plugins-official`, `code-simplifier@claude-plugins-official`, `codex@openai-codex`, `skill-creator@claude-plugins-official`, `claude-bughunter@elementalsouls`
 - No conflicts with PonyTail (orthogonal layers: context-mode = observation compression; PonyTail = generation constraint)
 
-### ⚠️ JPEG Integration — **Phase 2B In Progress**
-- **Completed:** `ImageTransformMath.kt` (pure Kotlin, all 8 EXIF orientations + rotation math), `JpegImageDecoder.kt` (Android: EXIF, sampled base ≤2560px, tiles ≤1800px, session lifecycle, OOM handling)
-- **Pending verification:** Physical Galaxy Tab S10+ install + cold launch + crash logcat
-- **Unresolved Phase 2A findings (carried forward):**
-  1. `major` — Temp `jpeg_doc_*.jpg` leak during active sessions (cleanup in `closeDocument`, `openUri`, `onCleared`, `openRevisionB`, `BatchExporter`)
-  2. `minor` — Filename-based JPEG calibration (fix in Phase 2D: `docId`-only)
-  3. `minor` — `fromFileNameOrBytes()` prioritizes extension over magic bytes
-  4. `info` — Uppercase multi-dot manifest pattern incomplete
-  5. Missing Phase 2A JVM tests for badges, `HomeFileCards`, misleading-extension
+### ✅ JPEG Integration — **Phases 2A–2D Complete**
+- **Completed:** `ImageTransformMath.kt`, `JpegImageDecoder.kt`, `BatchExporter.cleanupTempFiles()`, `ProjectDataStore` fsync, `docId`-based calibration, magic-byte precedence over misleading extensions (preserving `.ai` + `%PDF`), uppercase multi-dot `.JPG`/`.JPEG` manifest rules, and full JVM test coverage in `JpegPhase2ATest.kt`.
+
+### ✅ UI Motion System & Post-Motion Review — **Complete (`f41f77d`)**
+- **Phases 0–6:** Single themed `VellumIntro`, `RevealOverlay` tap-origin propagation, Bending Photo Zoom (`Model3D` GL view excluded on open & close), Blurred Page Slide, `DvFastExitDialog` across studio modals, origin-aware menus, traveling `ToolRail` tooltip, magnetic `DvSlider` detents, `DvSwitch` toggle squash, `DvTextButton(isLoading)` button-to-progress, `VellumDotMatrixLoader`, skeleton pulse handoff, and gap-opening layer reorder.
+- **Independent review:** 12/12 findings resolved (including `DvFastExitDialog` `canDismiss` fix, `HomeScreen` unmount when viewer settles opaque, `SectionTransition` `activeNav` scoping, and `DvSlider` range clamping).
+- **Architecture splits:** `ZoomableCanvasOverlays.kt` (K-006), `EnglishStrings.kt` / `DutchStrings.kt` (K-005).
+- **Verification:** **184/184 tests (31 suites)**, **0 `!!` matches**, signed APK (2.38 MB) & AAB (5.30 MB) verified (`apksigner` & `jarsigner` exit 0), cold launch PID verified on `R5GLB2DYTLJ` with 0 crashes.
+
+### ✅ Documentation Layout
+- Active root: `README.md`, `CHANGELOG.md`, `LICENSE`, `AGENTS.md`, `ARCHITECTURE.md`, `KNOWN_ISSUES.md`
+- Active guides: `docs/ENGINEERING_DECISIONS.md`, `docs/STORE_RELEASE_GUIDE.md`
+- Status logs: `docs/status/` (`EXECUTION_PROGRESS.md`, `VALIDATION_LOG.md`, `NEXT_SESSION_HANDOVER.md`)
+- Historical audits & briefs: `docs/archive/`
+- Social preview assets: `docs/assets/`
 
 ### 📋 Deferred Decisions
 - **Export folder migration** — remains `Pictures/DesignViewer` (legacy); `MediaStore` on API 29+ deferred
-- **iPadOS localization** — requires own architecture stage (N3C)
+- **iPadOS runtime verification** — `iosApp/` builds in CI; physical iPad test pending
 - **Android remains first release target**
 
 ### 🗺️ Next Roadmap
-1. **FCC workflow optimization** (this session)
-2. **Verify & install current Android build on Galaxy Tab S10+** (`R5GLB2DYTLJ`)
-3. **N3C:** iPadOS localization architecture
-4. **N3D:** Cross-platform terminology audit
-5. **Resume JPEG Phase 2B corrective verification** (temp-file cleanup, `docId` calibration, instrumentation tests)
+1. **GitHub repo revamp & PR to `main`** (branch cleanup, issue/PR templates, CI badge)
+2. **Hands-on S Pen & visual QA on Galaxy Tab S10+** (`R5GLB2DYTLJ`)
+3. **Play Store / App Store release preparation** (`docs/STORE_RELEASE_GUIDE.md`)
 
 ---
 

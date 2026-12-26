@@ -48,3 +48,9 @@ designviewer-ui.zip
 venv/
 .pytest_cache/
 .mypy_cache/
+
+# Local build & crash logs
+gradle_compile_output.txt
+gradle_test_output.txt
+hs_err_pid*.log
+replay_pid*.log

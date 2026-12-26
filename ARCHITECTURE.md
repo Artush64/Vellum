@@ -3,7 +3,7 @@
 **Date:** 2026-12-26  
 **Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
 **Active Branch:** `engineering/autonomous-master-execution`  
-**Current Commit:** `e30f0e4`
+**Current Commit:** `f41f77d` (UI Motion Phases 0–6 + 12/12 review fixes + K-005/K-006 splits)
 
 ---
 
@@ -322,8 +322,13 @@ Compose UI re-renders
 | AD-001 | `DesignViewerViewModel` god class (3,742 lines) | P0 | 3,742 | Verified |
 | AD-002 | `SupervisorJob` temp file leak | P0 | 269-273 | Verified |
 | AD-003 | 15+ manual `Job?` fields | P0 | Throughout | Verified |
-| AD-004 | `AppStrings.kt` (1,752 lines) | P1 | 1,752 | Documented |
-| AD-005 | `ZoomableCanvas.kt` (1,678 lines) | P1 | 1,678 | Documented |
+| AD-004 | `AppStrings.kt` (1,752 lines) | P1 | 767 | ✅ Split into `AppStrings.kt`, `EnglishStrings.kt`, `DutchStrings.kt` |
+| AD-005 | `ZoomableCanvas.kt` (1,678 lines) | P1 | 1,338 | ✅ Overlays extracted to `ZoomableCanvasOverlays.kt` |
+
+### 5.1 UI Motion Layer (`ui/motion/` & `model/VellumMotionMath.kt`)
+- **Pure Kotlin math:** `VellumMotionMath.kt` (bending tilt/reveal, blurred slide, menu origin sign, magnetic slider detents, toggle squash, dot matrix alpha) — covered by `VellumMotionMathTest` (11 tests).
+- **Compose primitives:** `VellumTransitions.kt` (`VellumIntro`, `RevealOverlay`, `SectionTransition`, `staggerIn`, `bendingCardPress`, `blurredPageSlide`, `VellumDotMatrixLoader`), all respecting `LocalDvMotion.current.reduced`.
+- **Controls & dialogs:** `DvFastExitDialog`, origin-aware `DvMenuContainer`, `DvSlider` magnetic detents, `DvSwitch` squash, `DvTextButton(isLoading)`, and `ToolRail` traveling tooltip.
 
 ---
 
@@ -331,7 +336,7 @@ Compose UI re-renders
 
 | Test Type | Location | Coverage | Status |
 |-----------|----------|----------|--------|
-| JVM Unit | `app/src/test/java/` | 167 tests | ✅ All passing |
+| JVM Unit | `app/src/test/java/` | 184 tests / 31 suites | ✅ All passing |
 | Format Parsers | `parser/` | Pure Kotlin | ✅ Verified |
 | Model Math | `model/` | Pure Kotlin | ✅ Verified |
 | Android I/O | `android/` | Partial | ⚠️ Incomplete |
