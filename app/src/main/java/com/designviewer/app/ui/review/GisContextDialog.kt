@@ -19,12 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.designviewer.app.model.GeoCrs
 import com.designviewer.app.model.GeoReferenceMath
 import com.designviewer.app.parser.GeoOverlayLayer
-import com.designviewer.app.ui.components.DvAnimatedDialogSurface
+import com.designviewer.app.ui.components.DvFastExitDialog
 import com.designviewer.app.ui.components.DvChip
 import com.designviewer.app.ui.components.DvIconButton
 import com.designviewer.app.ui.components.DvIconButtonSize
@@ -53,15 +51,12 @@ fun GisContextDialog(
     val colors = LocalDvColors.current
     val strings = LocalStrings.current
 
-    Dialog(
+    DvFastExitDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        DvAnimatedDialogSurface(
-            modifier = Modifier
-                .padding(24.dp)
-                .widthIn(min = 360.dp, max = 560.dp)
-        ) {
+        surfaceModifier = Modifier
+            .padding(24.dp)
+            .widthIn(min = 360.dp, max = 560.dp)
+    ) { requestDismiss ->
             Column(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier
@@ -78,7 +73,7 @@ fun GisContextDialog(
                         icon = Icons.Default.Close,
                         contentDescription = strings.close,
                         size = DvIconButtonSize.COMPACT,
-                        onClick = onDismiss
+                        onClick = requestDismiss
                     )
                 }
 
@@ -164,6 +159,5 @@ fun GisContextDialog(
                 }
                 Spacer(modifier = Modifier.height(2.dp))
             }
-        }
     }
 }

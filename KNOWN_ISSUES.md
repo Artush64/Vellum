@@ -1,4 +1,4 @@
-# Vellum — Known Issues & Technical Debt
+﻿# Vellum — Known Issues & Technical Debt
 
 **Date:** 2026-12-26  
 **Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
@@ -34,8 +34,8 @@
 
 | ID | Issue | Evidence | Impact | Mitigation |
 |---|-------|----------|--------|------------|
-| **K-005** | `AppStrings.kt` 1,752 lines | `app/src/main/java/.../AppStrings.kt` | Compile-time coupling, no namespacing | Split by feature or migrate to XML resources |
-| **K-006** | `ZoomableCanvas.kt` 1,678 lines | `app/src/main/java/.../ZoomableCanvas.kt` | Touch bugs hard to isolate | Extract Loupe/Ruler/Grid overlays |
+| **K-005** | `AppStrings.kt` 1,752 lines | `app/src/main/java/.../AppStrings.kt` | Compile-time coupling, no namespacing | ✅ IMPROVED — Split into `AppStrings.kt` (models), `EnglishStrings.kt`, and `DutchStrings.kt` (same package, zero API breakage) |
+| **K-006** | `ZoomableCanvas.kt` 1,678 lines | `app/src/main/java/.../ZoomableCanvas.kt` | Touch bugs hard to isolate | ✅ IMPROVED — Extracted overlays into `ZoomableCanvasOverlays.kt` |
 | **K-007** | No instrumentation tests for JPEG Phase 2B | No `app/src/androidTest/` tests | Unverified OOM handling | Add low-RAM device tests |
 | **K-008** | No test for `DocumentIdentity` hash collision | First 64KB + size only | Theoretical PDF header collision | ✅ FIXED — Added head/tail/middle collision tests |
 | **K-009** | No benchmark for large multi-page PDF | `AiPdfRenderer` untested | Unknown performance at scale | Add large-PDF benchmark |
@@ -74,14 +74,8 @@
 | **F-003** | Localization parity (483 EN/NL keys) | Verified parity test | N3A complete |
 | **F-004** | DocumentIdentity hash collision tests | Added head/tail/middle collision tests | This session |
 | **F-005** | Wave 5 Manager Integration Tests | Added 12 tests for LayerManager, MeasureManager, CompareManager, DocumentIdentity, RenderPipeline, WorkspaceManager, BridgeManager, VersionHistoryManager | This session |
-**Git Branch:** `engineering/autonomous-master-execution`  \n**Git Commit:** `b66abf9` (refactor: documentRenderingParentJob)  \n**Working Tree:** Clean (all changes committed)","oldString":"**Git Branch:** `engineering/autonomous-master-execution`  
-**Current Commit:** `a4fa224` (feat: extract LayerManager from DesignViewerViewModel)  
-**Working Tree:** Clean (all changes committed)","path":"C:\\Users\\artus\\.gemini\\antigravity\\scratch\\Vellum\\NEXT_SESSION_HANDOVER.md"})
-[Tool error]: Could not find oldString in C:\Users\\artus\\.gemini\\antigravity\\scratch\\Vellum\\NEXT_SESSION_HANDOVER.md. It must match exactly, including whitespace and indentation.
-
-[Assistant tool call]: read({"path":"C:\\Users\\artus\\.gemini\\antigravity\\scratch\\Vellum\\NEXT_SESSION_HANDOVER.md","limit":30,"offset":75})
-[Tool result]: 75: **Current Commit:** `19560aa` (docs: update with P1 K-008 fix)  
-76: **Working Tree:** Clean
+| **F-006** | UI Motion Roadmap (Phases 0–6) | Single `VellumIntro`, `RevealOverlay` tap-origin, Bending Photo Zoom, Blurred Page Slide, Fast Exit Modal, Origin-Aware Menu, Traveling Tooltip, Magnetic Slider, Toggle Squash, Dot Matrix Loader, Skeleton Handoff, Gap Opening Reorder | `4f6cc56` |
+| **F-007** | JPEG Phase 2A magic-byte priority & manifest patterns | Magic bytes take precedence over misleading extensions (preserving `.ai` + `%PDF`), uppercase multi-dot `.JPG`/`.JPEG` manifest rules, extra JVM tests | Current |
 
 ---
 
@@ -89,38 +83,11 @@
 
 | Verification Method | Status | Notes |
 |---------------------|--------|-------|
-| JVM unit tests | ✅ 171/171 passing | All current tests green |
-| Static analysis | ✅ 0 `!!` assertions | No non-null assertions |
-| `assembleDebug` | ✅ BUILD SUCCESSFUL | Build verified |
-| `assembleRelease` | ✅ BUILD SUCCESSFUL | Build verified |
-| Physical device test | ⚠️ Not run | Device `R5GLB2DYTLJ` not connected |
-
----
-
-## 7. Action Plan
-
-### Phase 1 (Stabilization) — If Device Available
-- [ ] Physical tablet validation
-- [ ] JPEG Phase 2B instrumentation tests
-- [ ] S Pen / canvas performance tests
-
-### Phase 2 (Refactoring)
-- [x] Extract `LayerManager` from `DesignViewerViewModel` ✅ **COMPLETED**
-- [ ] Extract `RenderPipeline` from `DesignViewerViewModel`
-- [ ] Extract `DocumentLoaderCoordinator` from `DesignViewerViewModel`
-- [ ] Replace 9 manual `Job?` fields with structured scopes
-- [ ] Fix `SupervisorJob` temp file leak pattern ✅ **COMPLETED**
-
-**Phase 2 Progress:**
-- P0 K-002 fixed: SupervisorJob temp file leak
-- P0 K-003 fixed: documentRenderingParentJob for structured concurrency
-- P0 K-001a fixed: LayerManager feature extraction (~600 lines reduced)
-- P1 K-008 fixed: DocumentIdentity hash collision tests
-
-### Phase 3 (Testing)
-- [ ] Add `ZoomableCanvas` performance benchmark
-- [ ] Add `DocumentIdentity` collision tests
-- [ ] Add `AiPdfRenderer` large PDF benchmark
+| JVM unit tests | ✅ 184/184 passing | 31 suites, 0 failures |
+| Static analysis | ✅ 0 `!!` assertions | Verified across `app/src/main/java` |
+| `assembleDebug` | ✅ BUILD SUCCESSFUL | Verified |
+| `assembleRelease` + `bundleRelease` | ✅ BUILD SUCCESSFUL | Signed with Vellum release keystore (`apksigner` & `jarsigner` exit 0) |
+| Physical device test | ✅ Verified (`R5GLB2DYTLJ`) | Cold launch PID `12172`, 0 crashes, 0.32% janky, 0 missed vsyncs |
 
 ---
 

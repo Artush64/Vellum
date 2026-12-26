@@ -30,8 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.designviewer.app.ui.i18n.LocalStrings
 import com.designviewer.app.ui.theme.DvElevation
 import com.designviewer.app.ui.theme.DvShapes
@@ -47,15 +45,12 @@ fun QuickGuideDialog(
     val colors = LocalDvColors.current
     val strings = LocalStrings.current
 
-    Dialog(
+    DvFastExitDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        DvAnimatedDialogSurface(
-            modifier = Modifier
-                .padding(24.dp)
-                .widthIn(min = 320.dp, max = 520.dp)
-        ) {
+        surfaceModifier = Modifier
+            .padding(24.dp)
+            .widthIn(min = 320.dp, max = 520.dp)
+    ) { requestDismiss ->
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -84,7 +79,7 @@ fun QuickGuideDialog(
                         icon = Icons.Default.Close,
                         contentDescription = strings.close,
                         size = DvIconButtonSize.COMPACT,
-                        onClick = onDismiss
+                        onClick = requestDismiss
                     )
                 }
 
@@ -154,11 +149,10 @@ fun QuickGuideDialog(
                     DvTextButton(
                         text = strings.ok,
                         primary = true,
-                        onClick = onDismiss
+                        onClick = requestDismiss
                     )
                 }
             }
-        }
     }
 }
 

@@ -98,9 +98,11 @@
                 <data android:pathPattern=".*\\.jpg" />
                 <data android:pathPattern=".*\\..*\\.jpg" />
                 <data android:pathPattern=".*\\.JPG" />
+                <data android:pathPattern=".*\\..*\\.JPG" />
                 <data android:pathPattern=".*\\.jpeg" />
                 <data android:pathPattern=".*\\..*\\.jpeg" />
                 <data android:pathPattern=".*\\.JPEG" />
+                <data android:pathPattern=".*\\..*\\.JPEG" />
                 <data android:pathPattern=".*\\.obj" />
                 <data android:pathPattern=".*\\..*\\.obj" />
                 <data android:pathPattern=".*\\.OBJ" />

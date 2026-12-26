@@ -42,7 +42,7 @@ enum class DesignFormat(
                 headerBytes[2] == 0xFF.toByte()
 
         fun fromFileNameOrBytes(fileName: String?, headerBytes: ByteArray): DesignFormat? {
-            fromExtension(fileName)?.let { return it }
+            val extFormat = fromExtension(fileName)
             if (hasJpegSignature(headerBytes)) {
                 return JPEG
             }
@@ -55,13 +55,13 @@ enum class DesignFormat(
                 ) {
                     return PSD
                 }
-                // %PDF -> PDF (or AI when .ai extension was present above)
+                // %PDF -> PDF (preserve AI when .ai extension is present, as AI is PDF-compatible)
                 if (headerBytes[0] == '%'.code.toByte() &&
                     headerBytes[1] == 'P'.code.toByte() &&
                     headerBytes[2] == 'D'.code.toByte() &&
                     headerBytes[3] == 'F'.code.toByte()
                 ) {
-                    return PDF
+                    return if (extFormat == AI) AI else PDF
                 }
                 // PK\x03\x04 -> IDML (ZIP package)
                 if (headerBytes[0] == 0x50.toByte() &&
@@ -111,7 +111,7 @@ enum class DesignFormat(
                     return SVG
                 }
             }
-            return null
+            return extFormat
         }
     }
 }

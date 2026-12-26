@@ -27,8 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.designviewer.app.model.AppLanguage
 import com.designviewer.app.model.AppSettings
 import com.designviewer.app.model.AppThemeMode
@@ -59,22 +57,15 @@ fun SettingsDialog(
     val strings = LocalStrings.current
     val colors = LocalDvColors.current
 
-    Dialog(
+    DvFastExitDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        BoxWithConstraints(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 20.dp)
-        ) {
+        surfaceModifier = Modifier
+            .padding(horizontal = 24.dp, vertical = 20.dp)
+            .widthIn(min = 340.dp, max = 720.dp)
+            .testTag(DvTestTags.SETTINGS_DIALOG)
+    ) { requestDismiss ->
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val isTwoColumn = maxWidth >= 640.dp
-            DvAnimatedDialogSurface(
-                modifier = Modifier
-                    .widthIn(min = 340.dp, max = if (isTwoColumn) 720.dp else 500.dp)
-                    .testTag(DvTestTags.SETTINGS_DIALOG)
-            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -94,7 +85,7 @@ fun SettingsDialog(
                             icon = Icons.Default.Close,
                             contentDescription = strings.close,
                             size = DvIconButtonSize.COMPACT,
-                            onClick = onDismiss,
+                            onClick = requestDismiss,
                             modifier = Modifier.testTag(DvTestTags.SETTINGS_CLOSE_BTN)
                         )
                     }
@@ -412,7 +403,6 @@ fun SettingsDialog(
                         }
                     }
                 }
-            }
         }
     }
 }

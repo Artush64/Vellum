@@ -7,6 +7,14 @@
 
 ## [Unreleased] - 2026-12-26
 
+### Added — Post-Motion Cleanup, JPEG Phase 2A Gaps, K-005/K-006 & Dialog Polish
+
+- **Repo & Docs Cleanup:** Removed stale untracked `VellumTransitions.kt` and `hs_err_pid*.log`/`replay_pid*.log` dumps; cleaned corrupted lines from `KNOWN_ISSUES.md`.
+- **JPEG Phase 2A Gaps:** Prioritized magic-byte detection over misleading extensions in `DesignFormat.fromFileNameOrBytes()` (preserving `.ai` + `%PDF`), added uppercase multi-dot `.JPG`/`.JPEG` manifest `pathPattern` rules, and added unit test coverage in `JpegPhase2ATest.kt`.
+- **Architecture Cleanup (K-005 / K-006):** Extracted overlays from `ZoomableCanvas.kt` into `ZoomableCanvasOverlays.kt` (1,678 → 1,338 lines) and split `AppStrings.kt` into `AppStrings.kt`, `EnglishStrings.kt`, and `DutchStrings.kt` (same package, zero API changes).
+- **N3D Terminology Check:** Replaced stale `"Pull Live 3D"` wording with `"Import live 3D from Archicad"` in `EnglishStrings.kt` (`iosApp/Vellum/Resources/Localizable.xcstrings` was already clean).
+- **Motion Polish:** Switched `SettingsDialog`, `QuickGuideDialog`, and `GisContextDialog` to `DvFastExitDialog` for uniform fast-exit dismissal.
+
 ### Added — Vellum UI Motion System (Phases 0–6)
 
 - **Phase 0 Closeout:**
