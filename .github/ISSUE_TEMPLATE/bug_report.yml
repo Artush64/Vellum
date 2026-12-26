@@ -1,0 +1,60 @@
+name: Bug report
+description: Report a crash, rendering issue, or unexpected behavior in Vellum
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Android (tablet / phone)
+        - iPadOS (iPad)
+        - Vellum Bridge (Windows / Python)
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: File format (if applicable)
+      options:
+        - N/A
+        - PDF (.pdf)
+        - Illustrator (.ai)
+        - Photoshop (.psd)
+        - InDesign (.indd)
+        - IDML (.idml)
+        - SVG (.svg)
+        - TIFF (.tif / .tiff)
+        - JPEG (.jpg / .jpeg)
+        - 3D (.obj / .stl / .glb / .dae)
+        - Archicad (.pln / .pla)
+        - GIS (.geojson / .gpkg)
+  - type: input
+    id: device
+    attributes:
+      label: Device & OS version
+      placeholder: e.g. Samsung Galaxy Tab S10+ (Android 15) / iPad Pro (iPadOS 18)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or additional context
+      description: Paste any relevant logcat snippet or note whether a sample file can be shared (never upload private client files).

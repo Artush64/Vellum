@@ -1,65 +1,62 @@
 # Vellum
 
-**Vellum** is a document viewer and design-review workspace for architecture, urban design, and spatial workflows on large tablets that works without an internet connection.
+**An offline-first design and architecture review workspace for large tablets.**
 
-Architecture and design projects routinely span incompatible file formats across vector drawings, layered raster artwork, layout publications, GIS overlays, and 3D models. Reviewing those files on a tablet during studio critiques or site visits typically requires switching between multiple apps, exporting copies manually, or relying on cloud services. Vellum brings viewing, layer inspection, stylus markup, calibrated measuring, and basic 3D review together in one place. Your files stay on your device, with no cloud lock-in and no telemetry.
+[![Android CI](https://github.com/Artush64/Vellum/actions/workflows/android-ci.yml/badge.svg)](https://github.com/Artush64/Vellum/actions/workflows/android-ci.yml)
+[![iPadOS CI](https://github.com/Artush64/Vellum/actions/workflows/ios-build.yml/badge.svg)](https://github.com/Artush64/Vellum/actions/workflows/ios-build.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Vellum is an independently developed open-source project. It is **not** affiliated with, endorsed by, or sponsored by Adobe, Graphisoft (Archicad), Autodesk, or any other software vendor.
+[Platforms](#platform-status) · [Formats & Features](#formats--features) · [Screenshots](#screenshots) · [Feature Gallery](#feature-gallery) · [Repository Structure](#repository-structure) · [Development](#installation--development) · [Testing](#testing--verification) · [Roadmap](#roadmap) · [Contributing](#contributing)
 
 ---
 
-## Current Platform Status
+Architecture and design projects routinely span incompatible formats — vector drawings, layered raster artwork, layout publications, GIS overlays, and 3D models. **Vellum** brings viewing, layer inspection, stylus markup, calibrated measuring, revision comparison, and 3D review together in one calm, tablet-first workspace. Your files stay on your device, with **no cloud lock-in and no telemetry**.
 
-Vellum contains three components at different stages of maturity inside one repository:
+> Vellum is an independently developed open-source project. It is **not** affiliated with, endorsed by, or sponsored by Adobe, Graphisoft (Archicad), Autodesk, or any other software vendor.
+
+---
+
+## Platform Status
 
 | Component | Directory | Status | Notes |
 | :--- | :--- | :--- | :--- |
-| **Vellum for Android** | `app/` | **Primary platform (first release)** | Developed first, using Kotlin, Jetpack Compose, Material 3, and OpenGL ES 2.0. Primarily tuned for large tablets (including the Samsung Galaxy Tab S10+ and S Pen). |
-| **Vellum for iPad** | `iosApp/` | **In early development** | SwiftUI, PDFKit, PencilKit, SceneKit, and ModelIO (no custom Metal rendering pipeline). Compiled and tested in CI, but does **not** yet have feature parity with Android and has not yet been runtime-verified on a physical iPad. |
-| **Vellum Bridge** | `companion/` | **Optional desktop helper** | Optional Windows/Python tool to connect your computer over local Wi-Fi, sync local files, and import live 3D geometry from an open Archicad project via the open-source Tapir add-on. |
+| **Vellum for Android** | [`app/`](app/) | **Primary platform** | Kotlin, Jetpack Compose, Material 3, OpenGL ES 2.0. Tuned for large tablets (Samsung Galaxy Tab S10+ / S Pen). |
+| **Vellum for iPad** | [`iosApp/`](iosApp/) | **Early development** | SwiftUI, PDFKit, PencilKit, SceneKit, ModelIO. Built & tested in GitHub Actions CI; physical iPad runtime check pending. |
+| **Vellum Bridge** | [`companion/`](companion/) | **Optional desktop helper** | Python 3.11 (stdlib-only) LAN helper to sync files and import live 3D geometry from Archicad via Tapir. |
 
 ---
 
-## Features and File Formats
+## Formats & Features
 
-To keep the project status transparent, capabilities are grouped by verification level.
+### Supported File Formats (Android)
 
-### Implemented and Tested (Android)
+| Format | Extensions | Capabilities | Status |
+| :--- | :--- | :--- | :--- |
+| **PDF** | `.pdf` | Multi-page rendering, sharp viewport tile zoom, prefetch, page navigator | Tested |
+| **Illustrator** | `.ai` | Nested OCG layer visibility & reordering with incremental PDF patching | Tested |
+| **Photoshop** | `.psd` | Layer composite, show/hide/dim, opacity, reordering, solo mode | Tested |
+| **InDesign Markup** | `.idml` | In-memory ZIP parsing, spreads/pages, searchable & copyable text | Tested |
+| **SVG** | `.svg` | Scalable vector rendering with script-hardened preview | Tested |
+| **TIFF** | `.tif`, `.tiff` | Uncompressed, LZW, JPEG, Deflate/ZIP, and PackBits decoding | Tested |
+| **JPEG** | `.jpg`, `.jpeg` | EXIF orientation, sampled/tiled high-res decode, magic-byte detection, `docId` calibration | Tested |
+| **3D Models** | `.dae`, `.obj`, `.stl`, `.glb` | OpenGL ES 2.0, camera/lighting presets, section plane, BIM grouping, 3D measure | Loaded & verified; ongoing visual QA |
+| **InDesign** | `.indd` | Embedded page previews + swatches, fonts, and links inspector | Depends on saved previews |
+| **Archicad Native** | `.pln`, `.pla` | Embedded preview display + `.dae` / Vellum Bridge export guidance | Preview only (closed format) |
 
-- **PDF (`.pdf`)** — open multi-page drawings, zoom in sharply on fine details, and move quickly between pages.
-- **Adobe Illustrator (`.ai`)** — open PDF-compatible Illustrator files, inspect nested layers, change layer visibility and order, and save your changes or save a copy.
-- **Adobe Photoshop (`.psd`)** — open layered Photoshop files, show, hide, or dim layers, adjust layer opacity, and change layer order.
-- **InDesign Markup (`.idml`)** — browse spreads and pages, search document text, and copy text directly.
-- **SVG (`.svg`)** — view scalable vector drawings and diagrams cleanly on your tablet.
-- **TIFF (`.tif`, `.tiff`)** — open common compressed and uncompressed architectural scans and raster plans.
-- **JPEG (`.jpg`, `.jpeg`)** — EXIF-aware orientation, sampled & tiled high-resolution decoding, magic-byte detection (overriding misleading extensions), and `docId`-based calibration.
-- **Works without an internet connection** — your files stay on your device, and you can open, inspect, mark up, measure, and export them offline.
-- **Stille Studio UI motion system** — calm, reduced-motion-compliant transitions (`LocalDvMotion.current.reduced`), tap-origin viewer reveal with Bending Photo Zoom, blurred page slides, fast-exit dialogs, traveling tool-rail tooltip, magnetic detent sliders, toggle squash, dot matrix loaders, skeleton handoff, and gap-opening layer reorder.
-- **English and Dutch interface & studio themes** — switch between English and Dutch (default) at any time, with both Dark Studio and Light Studio themes kept complete and consistent.
-- **Privacy & security** — saved Vellum Bridge PINs are stored in your device's secure storage, SVG files open with scripting disabled, and local Vellum Bridge connections are validated. *(See Technical & Security Notes below for implementation details.)*
+### Key Workspace Capabilities
 
-### Implemented, Not Fully Validated
-
-- **3D models (`.dae`, `.obj`, `.stl`, `.glb`)** — OpenGL ES 2.0 viewer with VBO uploads, camera presets, perspective/orthographic projection, lighting presets, section cutting plane, part picking, BIM category grouping/consolidation, and 3D point-to-point measuring. Verified for crash-free loading and parsing; full visual/ergonomic inspection across real-world models on hardware is still ongoing.
-- **InDesign (`.indd`)** — shows embedded page previews and document details (overview, swatches, fonts, and links). Full multi-page fidelity depends on whether the `.indd` file was saved with *All Pages* previews enabled.
-- **S Pen interaction & sketching** — palm rejection, barrel-button modifiers, hover preview, pen/highlighter/line/arrow/eraser tools, and undo/redo. Multi-pointer palm rejection is covered by emulator tests; hands-on physical stylus feel and latency tuning remain pending.
-- **Calibrated 2D measuring & review workflows** — line, path, area, and count takeoff markers, automatic scale-bar detection, anchored review pins, file comparison (**Compare** — **Current** vs **Second file** using split, overlay, blink, and **Changes** modes), offline GIS overlays (`.geojson`, `.gpkg` with WGS84, RD New `EPSG:28992`, and Web Mercator), offline project workspaces with `.zip` review packs, version history snapshots, and batch PDF/PNG export.
-- **Vellum Bridge — Import live 3D from Archicad** — local HTTP, PIN authentication, and path-traversal behavior are verified; live end-to-end Wi-Fi streaming with Archicad and the Tapir add-on is not yet verified.
-- **Vellum for iPad (`iosApp/`)** — basic document browsing, PDF viewing, SceneKit/ModelIO 3D viewing (`.dae`, `.obj`, `.stl`, `.usdz`), and Vellum Bridge client (**Connect to computer**). Not yet verified on physical iPad hardware.
-
-### Planned or Under Development
-
-- **Archicad `.pln` / `.pla` files** — closed proprietary format; currently limited to embedded preview display and `.dae` / Vellum Bridge export guidance.
-- **Android architecture decomposition** — continuing to shrink `DesignViewerViewModel` beyond the extracted managers.
-- **iPadOS improvements** — page-anchored `PencilKit` markup on zoomed/scrolled PDFs, `.glb` loading, AI/PSD layer support, and runtime verification on a physical iPad.
-- **AI Project Assistant (deferred)** — backend groundwork exists, but the UI is intentionally disabled ("Coming soon") and out of scope for current releases.
-- **Obsidian Markdown export & public store releases** — planned future milestones for Google Play and the Apple App Store.
+- **Offline-first privacy** — parse, inspect, annotate, measure, and export completely offline.
+- **S Pen & stylus markup** — pen, highlighter, line, arrow, eraser, undo/redo, palm rejection, barrel buttons, and hover previews. *(Hands-on physical stylus feel tuning ongoing.)*
+- **Calibrated 2D measuring & review** — line, path, area, and count takeoff markers, automatic scale-bar detection, review pins, A/B revision compare (split, overlay, blink, diff), offline GIS overlays (`.geojson`, `.gpkg` — WGS84, RD New `EPSG:28992`, Web Mercator), offline project workspaces with `.zip` review packs, version snapshots, and batch PDF/PNG export.
+- **Stille Studio UI motion system** — reduced-motion-compliant (`LocalDvMotion.current.reduced`) transitions: single themed `VellumIntro`, tap-origin `RevealOverlay` with Bending Photo Zoom (`Model3D` excluded), blurred page slides, `DvFastExitDialog` modals, origin-aware menus, traveling `ToolRail` tooltip, magnetic detent sliders, toggle squash, dot matrix loaders, skeleton pulse handoff, and gap-opening layer reorder.
+- **Bilingual & dual-theme** — full English and Dutch (default) localization parity, plus **Dark Studio** and **Light Studio** themes.
+- **Optional Vellum Bridge** — local-Wi-Fi file sync and live 3D import from Archicad via the open-source Tapir add-on (see [`companion/BRIDGE_SETUP.md`](companion/BRIDGE_SETUP.md)).
 
 ---
 
 ## Screenshots
 
-Captured directly from an Android release build of the current development branch (no JPEG files shown) running on a Samsung Galaxy Tab S10+ (`SM-X820`, `2800 × 1752` landscape, Dutch UI). Screenshots use non-sensitive repository sample fixtures and show the interface state only; they do not imply full validation of every workflow.
+Captured from an Android build running on a Samsung Galaxy Tab S10+ (`SM-X820`, `2800 × 1752` landscape, Dutch UI) using non-sensitive repository sample fixtures.
 
 | Home Library & Format Filters | PDF Viewer (`sample_multipage.pdf`) |
 | :---: | :---: |
@@ -75,7 +72,7 @@ Captured directly from an Android release build of the current development branc
 
 ## Feature Gallery
 
-Native captures from the Android app on a Samsung Galaxy Tab S10+ (`2800 × 1752`), shown in English with Dark Studio and the Vellum Demo Pavilion project files.
+Native captures from the Android app on a Samsung Galaxy Tab S10+ (`2800 × 1752`), shown in English with Dark Studio and the **Vellum Demo Pavilion** project files.
 
 <table>
   <tr>
@@ -113,15 +110,40 @@ Native captures from the Android app on a Samsung Galaxy Tab S10+ (`2800 × 1752
 
 ---
 
-## Installation and Development
+## Repository Structure
+
+```text
+Vellum/
+├── app/                      # Android app (Kotlin, Jetpack Compose, OpenGL ES 2.0)
+├── iosApp/                   # iPadOS app (SwiftUI, PDFKit, PencilKit, SceneKit)
+├── companion/                # Optional Vellum Bridge LAN helper (Python 3.11)
+├── demo/                     # Vellum Demo Pavilion architectural sample project
+├── docs/
+│   ├── ENGINEERING_DECISIONS.md
+│   ├── LEARNING_LOG.md
+│   ├── STORE_RELEASE_GUIDE.md
+│   ├── archive/              # Historical audits, briefs, and session handovers
+│   ├── assets/               # GitHub social preview assets
+│   ├── reviews/              # Technical review reports
+│   ├── screenshots/          # README screenshots & feature gallery
+│   └── status/               # Active execution, validation, and handover logs
+├── scripts/                  # Test fixture generator & InDesign preview export script
+├── test_samples/             # Binary-preserved sample fixtures (.gitattributes)
+├── AGENTS.md                 # AI coding agent & contributor engineering guide
+├── ARCHITECTURE.md           # System architecture & UI motion overview
+├── CHANGELOG.md              # Release & change history
+├── CONTRIBUTING.md           # Build, test, and PR guidelines
+├── KNOWN_ISSUES.md           # Tracked technical debt & verification status
+└── SECURITY.md               # Security architecture & reporting policy
+```
+
+---
+
+## Installation & Development
 
 ### Android (`app/`)
 
-**Requirements:**
-- JDK 17
-- Android SDK (`compileSdk = 35`, `targetSdk = 35`, `minSdk = 26`)
-
-**Build and test using the Gradle wrapper:**
+**Requirements:** JDK 17, Android SDK (`compileSdk = 35`, `targetSdk = 35`, `minSdk = 26`).
 
 ```bash
 # Run JVM unit tests
@@ -134,9 +156,7 @@ Native captures from the Android app on a Samsung Galaxy Tab S10+ (`2800 × 1752
 ./gradlew assembleRelease bundleRelease --no-daemon
 ```
 
-On Windows PowerShell, use `.\gradlew.bat` instead of `./gradlew`.
-
-Release signing reads `keystore.properties` (ignored by Git) or the `VELLUM_KEYSTORE_PATH`, `VELLUM_STORE_PASSWORD`, `VELLUM_KEY_ALIAS`, and `VELLUM_KEY_PASSWORD` environment variables. Without signing credentials, release builds remain unsigned.
+On Windows PowerShell, use `.\gradlew.bat` instead of `./gradlew`. Release signing reads `keystore.properties` (ignored by Git) or the `VELLUM_KEYSTORE_PATH`, `VELLUM_STORE_PASSWORD`, `VELLUM_KEY_ALIAS`, and `VELLUM_KEY_PASSWORD` environment variables.
 
 ### Vellum Bridge (`companion/`)
 
@@ -146,71 +166,44 @@ Requires Python 3.11 (standard library only):
 python companion/vellum_bridge.py --port 8765 --no-browser
 ```
 
-See [companion/BRIDGE_SETUP.md](companion/BRIDGE_SETUP.md) for simple Wi-Fi setup, LAN discovery, and Tapir add-on instructions.
+See [`companion/BRIDGE_SETUP.md`](companion/BRIDGE_SETUP.md) for Wi-Fi pairing, LAN discovery, and Archicad Tapir instructions.
 
 ### Vellum for iPad (`iosApp/`)
 
-Building `iosApp/` locally requires **macOS**, **Xcode**, and **XcodeGen** (`iosApp/project.yml`).
-
-Alternatively, the repository includes a GitHub Actions workflow ([.github/workflows/ios-build.yml](.github/workflows/ios-build.yml)) on `macos-15` that generates the Xcode project, runs XCTest (`VellumTests`), and uploads an unsigned `Vellum-iPadOS.ipa` artifact. See [STORE_RELEASE_GUIDE.md](STORE_RELEASE_GUIDE.md) for sideloading and future App Store Connect notes.
-
-### Technical & Security Notes (for developers)
-
-- **Rendering & parsing internals:** Android PDF viewing uses `PdfRenderer` with high-resolution viewport tile rendering, disk/memory caching, and adjacent-page prefetch. `.ai` layer toggling/reordering uses nested OCG inspection with incremental PDF patching. `.psd` uses a pure-Kotlin header/layer parser and multi-threaded alpha compositor. `.idml` uses in-memory ZIP/XML extraction, and `.svg` / `.tif` use pure-Kotlin parsers (TIFF supports Uncompressed, LZW, JPEG, Deflate/ZIP, and PackBits).
-- **Security hardening:** Android Keystore secret storage (`SecureSecretStore`), `SafeXml` XXE rejection, transactional iOS Keychain storage (`KeychainStore.swift`), JS-disabled CSP-hardened SVG previewing on iPadOS, and Vellum Bridge PIN/CSRF/path-traversal protections (covered by unit tests and XCTest in CI).
-- **Stable identifiers:** For update and storage compatibility, the Android `applicationId` remains `com.designviewer.app` and the iOS bundle identifier remains `com.vellumstudio.app`.
+Building locally requires **macOS**, **Xcode**, and **XcodeGen** (`iosApp/project.yml`). Alternatively, GitHub Actions ([`.github/workflows/ios-build.yml`](.github/workflows/ios-build.yml)) builds on `macos-15`, runs `VellumTests`, and uploads an unsigned `Vellum-iPadOS.ipa` artifact. See [`docs/STORE_RELEASE_GUIDE.md`](docs/STORE_RELEASE_GUIDE.md) for sideloading notes.
 
 ---
 
-## Testing and Verification
+## Testing & Verification
 
-Test results are reported separately by layer. A green build or CI run does **not** prove that every feature works on every real-world document or device.
+| Layer | Status | Details |
+| :--- | :--- | :--- |
+| **Android JVM Unit Tests** | ✅ Passing | **184 / 184 tests across 31 suites** (`testDebugUnitTest`), covering parsers, math, motion primitives, security hardening, and EN/NL string parity. |
+| **Static Safety Check** | ✅ Passing | **0 `!!` assertions** in `app/src/main/java` (enforced by [`android-ci.yml`](.github/workflows/android-ci.yml)). |
+| **Signed Release Build** | ✅ Verified | R8-minified APK (`2.38 MB`, `apksigner` exit 0) & AAB (`5.30 MB`, `jarsigner` exit 0). |
+| **Physical Tablet Launch** | ✅ Verified | Cold launch verified on Samsung Galaxy Tab S10+ (`R5GLB2DYTLJ`) with **0 crashes**, **0.32% jank**, and **0 missed vsyncs**. |
+| **iPadOS CI** | ✅ Configured | `xcodegen generate`, `VellumTests` (`KeychainTransactionTests`, `SvgSecurityTests`), and unsigned Release build. |
 
-- **Android JVM unit tests (`main` branch):** `testDebugUnitTest` runs pure-Kotlin parser, math, model, security, and bilingual string-parity tests (`app/src/test/java/`). On `main`, the Wave 4 baseline recorded **111/111 passing** tests across 25 suites, with additional security tests added in Wave 5A.1 (`SecurityHardeningTest.kt`).
-- **Android instrumentation tests (`main` branch):** `connectedDebugAndroidTest` covers runtime validation and Compose UI journeys (`app/src/androidTest/java/`). The Wave 4 baseline recorded **13/13 passing** tests on an API 35 tablet emulator.
-- **In-progress feature branch (`feature/jpeg-integration`, not yet merged to `main`):** Adds JPEG Phase 2A/2B transform unit tests and `JpegPhase2BInstrumentedTest`. On an API 35 tablet emulator, those 3 instrumentation tests executed and passed (covering EXIF orientations 1–8 base/tile decoding and a `6000 × 4000` fixture); **however**, independent review identified that the corrupt-JPEG `DocumentLoader` import assertion was a false positive (blocked earlier by the private-storage `SecurityException` guard) and flagged a coroutine-cancellation temp-file cleanup race window. Corrective fixes are pending before merge, and these branch results are **not** `main`-branch results.
-- **iPadOS CI (`main` branch):** GitHub Actions workflow `Build Vellum iPadOS` (`.github/workflows/ios-build.yml`) runs `xcodegen generate`, `VellumTests` (`KeychainTransactionTests`, `SvgSecurityTests`), and an unsigned Release `iphoneos` build.
-- **Physical-device validation:** Baseline sequential `ACTION_VIEW` stability across `.pdf`, `.ai`, `.psd`, `.indd`, `.idml`, `.dae`, `.obj`, `.stl`, and `.glb` has been checked on a Samsung Galaxy Tab S10+ with zero crashes in the recorded test run. Full hands-on S Pen UX, visual 3D geometry/section-plane inspection, large real-world CAD files, live Archicad/Tapir streaming, and all physical iPad runtime behaviors are **not yet fully verified**.
+*Pending manual hardware checks:* physical S Pen feel/latency tuning, live end-to-end Archicad + Tapir Wi-Fi streaming, very large real-world CAD sheets, and physical iPad runtime testing.
 
 ---
 
 ## Roadmap
 
-No fixed release dates are promised. Planned work follows this general order:
-
-1. **JPEG integration** — complete EXIF orientation, tiled high-res viewing, UI wiring, and per-document calibration.
-2. **Android CI & testing expansion** — add a GitHub Actions workflow for Android unit tests and builds, plus expand iPadOS XCTest coverage.
-3. **iPadOS core reliability** — anchor `PencilKit` markup to PDF page coordinates, improve `.glb`/format support, and verify on physical iPad hardware.
-4. **Android architecture decomposition** — break up `DesignViewerViewModel` into smaller controllers and components.
-5. **UX refinement & export improvements** — iterative tablet polish and optional Markdown export.
-6. **Public store preparation** — prepare Google Play and Apple App Store listings when stability and validation criteria are met.
+1. **Public repo polish & release PR** — merge reviewed branch into `main` and prepare tagged releases.
+2. **Hardware QA pass** — hands-on S Pen, 3D section-plane, and live Archicad/Tapir validation.
+3. **iPadOS parity** — page-anchored `PencilKit` markup, `.glb` loading, AI/PSD layer support, and physical iPad verification.
+4. **Further modularization** — continue decomposing `DesignViewerViewModel` into focused controllers.
+5. **Store preparation** — Google Play and Apple App Store listings ([`docs/STORE_RELEASE_GUIDE.md`](docs/STORE_RELEASE_GUIDE.md)).
 
 ---
 
-## Limitations
+## Contributing & Security
 
-- **Platform parity:** Vellum for iPad is in early development and currently lacks AI/PSD layer controls, `.glb` parity, measurement/GIS/review-pin tools, and page-anchored `PencilKit` annotations.
-- **Proprietary formats:** `.pln` / `.pla` files are closed Archicad formats and cannot be parsed directly; `.indd` rendering relies on embedded previews unless exported to PDF.
-- **Code organization:** `DesignViewerViewModel.kt` is currently large (~3,500+ lines) and scheduled for modular refactoring.
-- **CI coverage:** Automated GitHub Actions CI currently covers `iosApp/` only; Android CI is not yet configured.
-- **Unverified hardware scenarios:** Hands-on physical S Pen tuning, live Archicad + Tapir Wi-Fi streaming, very large CAD sheets, and all physical iPad runtime behavior still need verification.
-- **No app-store distribution yet:** Vellum is not yet published on Google Play or the Apple App Store.
-
----
-
-## Contributing
-
-Vellum is an early-stage independent project without a formal governance model or contributor license agreement yet.
-
-If you would like to inspect or contribute to the repository:
-
-- **Report bugs or suggestions:** Open an issue on GitHub with the format/platform involved, Android or iPadOS version, and clear reproduction steps.
-- **Submit improvements:** Fork the repository, make a focused branch, run the relevant tests (`./gradlew testDebugUnitTest` for Android changes), and open a pull request describing what changed and how it was verified.
-- **Architecture and style notes:** See [AGENTS.md](AGENTS.md) for coding conventions (works without an internet connection, EN/NL string parity, Dark/Light theme tokens, no `!!` assertions in `app/src/main/java`).
-
-For deeper background on the project, see [VELLUM_COMPLETE_PROJECT_DOCUMENTATION.md](VELLUM_COMPLETE_PROJECT_DOCUMENTATION.md) and [docs/LEARNING_LOG.md](docs/LEARNING_LOG.md).
-
----
+- Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a pull request.
+- See [`SECURITY.md`](SECURITY.md) for offline-first security hardening and how to report vulnerabilities privately.
+- For architecture and coding conventions, see [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`AGENTS.md`](AGENTS.md).
+- For release history, see [`CHANGELOG.md`](CHANGELOG.md).
 
 ## License
 

@@ -28,6 +28,13 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
+      - name: Check for forbidden non-null assertions (!!)
+        run: |
+          if grep -rn '!!' app/src/main/java --include='*.kt'; then
+            echo "ERROR: Found forbidden '!!' assertion(s) in app/src/main/java"
+            exit 1
+          fi
+
       - name: Run debug unit tests
         run: ./gradlew testDebugUnitTest --no-daemon
 

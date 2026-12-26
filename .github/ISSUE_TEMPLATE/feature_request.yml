@@ -1,0 +1,36 @@
+name: Feature request
+description: Suggest a workflow improvement or new capability for Vellum
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Android app
+        - iPadOS app
+        - Vellum Bridge
+        - File format support
+        - UI / Motion / Accessibility
+        - Documentation / CI
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or workflow
+      description: What studio or field-review task are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Offline-first & tablet considerations
+      description: Does this keep core viewing/editing offline without cloud lock-in? Any S Pen or large-screen layout notes?
