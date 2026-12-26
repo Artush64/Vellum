@@ -94,6 +94,7 @@ fun HomeSidebar(
     onOpenBatchExport: () -> Unit = {},
     onOpenBridgeSync: () -> Unit = {},
     onOpenSettings: () -> Unit,
+    logoModifier: Modifier = Modifier,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
@@ -128,7 +129,7 @@ fun HomeSidebar(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    DesignViewerLogoMark(size = 34.dp)
+                    DesignViewerLogoMark(size = 34.dp, modifier = logoModifier)
                     if (showCollapseButton) {
                         DvIconButton(
                             icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -152,7 +153,7 @@ fun HomeSidebar(
                         horizontalArrangement = Arrangement.spacedBy(9.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        DesignViewerLogoMark(size = 30.dp)
+                        DesignViewerLogoMark(size = 30.dp, modifier = logoModifier)
                         Text(
                             text = strings.appName,
                             color = colors.text,

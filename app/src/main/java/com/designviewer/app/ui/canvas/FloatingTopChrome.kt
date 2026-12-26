@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -332,7 +333,7 @@ fun ActionPill(
                         properties = PopupProperties(focusable = true)
                     ) {
                         Box(modifier = Modifier.padding(top = 56.dp)) {
-                            DvMenuContainer {
+                            DvMenuContainer(transformOrigin = TransformOrigin(0.82f, 0f)) {
                                 DvTextButton(
                                     text = strings.saveToFile,
                                     leadingIcon = Icons.Default.Save,
@@ -441,7 +442,7 @@ fun ActionPill(
                         properties = PopupProperties(focusable = true)
                     ) {
                         Box(modifier = Modifier.padding(top = 56.dp)) {
-                            DvMenuContainer {
+                            DvMenuContainer(transformOrigin = TransformOrigin(0.92f, 0f)) {
                                 DvTextButton(
                                     text = strings.openFilePrimary,
                                     leadingIcon = Icons.Default.FolderOpen,

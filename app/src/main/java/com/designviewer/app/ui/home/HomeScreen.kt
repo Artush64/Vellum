@@ -40,7 +40,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material.icons.filled.Add
@@ -79,6 +80,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
@@ -98,6 +100,9 @@ import com.designviewer.app.model.AppThemeMode
 import com.designviewer.app.model.DesignFormat
 import com.designviewer.app.ui.components.DesignViewerLogoMark
 import com.designviewer.app.ui.components.DvIconButton
+import com.designviewer.app.ui.motion.SectionTransition
+import com.designviewer.app.ui.motion.revealAnchor
+import com.designviewer.app.ui.motion.staggerIn
 import com.designviewer.app.ui.components.DvIconButtonSize
 import com.designviewer.app.ui.components.DvMenuContainer
 import com.designviewer.app.ui.components.DvTextButton
@@ -200,6 +205,8 @@ fun HomeScreen(
     onExportWorkspaceZip: (ProjectWorkspace) -> Unit = {},
     onImportWorkspaceZip: () -> Unit = {},
     onRelinkDocument: (String, WorkspaceDocumentRef) -> Unit = { _, _ -> },
+    onRevealOrigin: (Offset) -> Unit = {},
+    logoModifier: Modifier = Modifier,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
@@ -264,6 +271,7 @@ fun HomeScreen(
                 onClearRecents = onClearRecents,
                 onOpenGuide = onOpenGuide,
                 onOpenBatchExport = onOpenBatchExport,
+                onRevealOrigin = onRevealOrigin,
                 onResetFilters = {
                     searchQuery = ""
                     selectedFormat = null
@@ -292,7 +300,8 @@ fun HomeScreen(
                     onOpenInteractiveTour = onOpenInteractiveTour,
                     onOpenBatchExport = onOpenBatchExport,
                     onOpenBridgeSync = onOpenBridgeSync,
-                    onOpenSettings = onOpenSettings
+                    onOpenSettings = onOpenSettings,
+                    logoModifier = logoModifier
                 )
                 Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                     mainContent()
@@ -385,10 +394,12 @@ private fun HomeMainContent(
     onClearRecents: () -> Unit = {},
     onOpenGuide: () -> Unit,
     onOpenBatchExport: () -> Unit = {},
+    onRevealOrigin: (Offset) -> Unit = {},
     onResetFilters: () -> Unit
 ) {
     val colors = LocalDvColors.current
     val strings = LocalStrings.current
+    val openFileAnchorCenter = remember { object { var value = Offset.Unspecified } }
 
     val displayedFiles = remember(recentFiles, selectedNav, selectedFormat, searchQuery, sortOption) {
         filterAndSortHomeFiles(recentFiles, selectedNav, selectedFormat, searchQuery, sortOption)
@@ -478,6 +489,7 @@ private fun HomeMainContent(
                 modifier = Modifier
                     .weight(1f)
                     .widthIn(max = 560.dp)
+                    .staggerIn(0)
             )
 
             Spacer(modifier = Modifier.weight(0.05f, fill = false))
@@ -487,7 +499,8 @@ private fun HomeMainContent(
                     text = strings.batchExportBtn,
                     leadingIcon = Icons.Default.Download,
                     height = 48.dp,
-                    onClick = onOpenBatchExport
+                    onClick = onOpenBatchExport,
+                    modifier = Modifier.staggerIn(1)
                 )
             }
 
@@ -496,8 +509,14 @@ private fun HomeMainContent(
                 leadingIcon = Icons.Default.FolderOpen,
                 primary = true,
                 height = 48.dp,
-                onClick = onOpenFile,
-                modifier = Modifier.testTag(DvTestTags.HOME_OPEN_FILE_BTN)
+                onClick = {
+                    onRevealOrigin(openFileAnchorCenter.value)
+                    onOpenFile()
+                },
+                modifier = Modifier
+                    .revealAnchor { openFileAnchorCenter.value = it }
+                    .testTag(DvTestTags.HOME_OPEN_FILE_BTN)
+                    .staggerIn(2)
             )
         }
 
@@ -525,7 +544,7 @@ private fun HomeMainContent(
                             selected = selectedFormat == null,
                             onClick = { onSelectFormat(null) }
                         )
-                        populatedFormats.forEach { fmt ->
+                        populatedFormats.forEachIndexed { idx, fmt ->
                             val cnt = formatCounts[fmt] ?: 0
                             FormatFilterPill(
                                 label = shortFormatCode(fmt),
@@ -560,51 +579,55 @@ private fun HomeMainContent(
 
         // ---- 3. Main Gallery / Compact List / Empty State ----
         val motion = LocalDvMotion.current
-        if (selectedNav == HomeNavSection.PROJECTS) {
-            HomeProjectsView(
-                workspaces = workspaces,
-                recentFiles = recentFiles,
-                onCreateWorkspace = onCreateWorkspace,
-                onDeleteWorkspace = onDeleteWorkspace,
-                onAttachRecentToWorkspace = onAttachRecentToWorkspace,
-                onOpenWorkspaceDoc = onOpenWorkspaceDoc,
-                onExportWorkspaceZip = onExportWorkspaceZip,
-                onImportWorkspaceZip = onImportWorkspaceZip,
-                onRelinkDocument = onRelinkDocument,
-                modifier = Modifier.weight(1f)
-            )
-        } else if (recentFiles.isEmpty()) {
-            HomeEmptyState(
-                title = strings.emptyHomeTitle,
-                subtitle = strings.supportedFormatsPlain,
-                primaryLabel = strings.openAFile,
-                showGuideButton = true,
-                onPrimaryAction = onOpenFile,
-                onOpenGuide = onOpenGuide,
-                modifier = Modifier.weight(1f)
-            )
-        } else if (displayedFiles.isEmpty()) {
-            val isEmptyPinnedTab = selectedNav == HomeNavSection.PINNED && searchQuery.isBlank() && selectedFormat == null
-            HomeEmptyState(
-                title = if (isEmptyPinnedTab) strings.noPinnedFilesYet else strings.noMatchingFiles,
-                subtitle = if (isEmptyPinnedTab) strings.supportedFormatsPlain else null,
-                primaryLabel = if (isEmptyPinnedTab) strings.openAFile else strings.clearFilterBtn,
-                showGuideButton = false,
-                onPrimaryAction = if (isEmptyPinnedTab) onOpenFile else onResetFilters,
-                onOpenGuide = onOpenGuide,
-                primaryButtonTag = if (isEmptyPinnedTab) null else DvTestTags.HOME_RESET_FILTERS_BTN,
-                modifier = Modifier.weight(1f)
-            )
-        } else {
-            AnimatedContent(
-                targetState = viewMode,
-                transitionSpec = {
-                    (fadeIn(motion.enterTween()) + slideInVertically(motion.enterTween()) { 16 }) togetherWith
-                        fadeOut(motion.exitTween())
-                },
-                label = "homeViewMode",
-                modifier = Modifier.weight(1f)
-            ) { activeView ->
+        SectionTransition(section = selectedNav, modifier = Modifier.weight(1f)) { activeNav ->
+            if (activeNav == HomeNavSection.PROJECTS) {
+                HomeProjectsView(
+                    workspaces = workspaces,
+                    recentFiles = recentFiles,
+                    onCreateWorkspace = onCreateWorkspace,
+                    onDeleteWorkspace = onDeleteWorkspace,
+                    onAttachRecentToWorkspace = onAttachRecentToWorkspace,
+                    onOpenWorkspaceDoc = onOpenWorkspaceDoc,
+                    onExportWorkspaceZip = onExportWorkspaceZip,
+                    onImportWorkspaceZip = onImportWorkspaceZip,
+                    onRelinkDocument = onRelinkDocument,
+                    onRevealOrigin = onRevealOrigin,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else if (recentFiles.isEmpty()) {
+                HomeEmptyState(
+                    title = strings.emptyHomeTitle,
+                    subtitle = strings.supportedFormatsPlain,
+                    primaryLabel = strings.openAFile,
+                    showGuideButton = true,
+                    onPrimaryAction = onOpenFile,
+                    onOpenGuide = onOpenGuide,
+                    onRevealOrigin = onRevealOrigin,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else if (displayedFiles.isEmpty()) {
+                val isEmptyPinnedTab = activeNav == HomeNavSection.PINNED && searchQuery.isBlank() && selectedFormat == null
+                HomeEmptyState(
+                    title = if (isEmptyPinnedTab) strings.noPinnedFilesYet else strings.noMatchingFiles,
+                    subtitle = if (isEmptyPinnedTab) strings.supportedFormatsPlain else null,
+                    primaryLabel = if (isEmptyPinnedTab) strings.openAFile else strings.clearFilterBtn,
+                    showGuideButton = false,
+                    onPrimaryAction = if (isEmptyPinnedTab) onOpenFile else onResetFilters,
+                    onOpenGuide = onOpenGuide,
+                    onRevealOrigin = if (isEmptyPinnedTab) onRevealOrigin else ({}),
+                    primaryButtonTag = if (isEmptyPinnedTab) null else DvTestTags.HOME_RESET_FILTERS_BTN,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                AnimatedContent(
+                    targetState = viewMode,
+                    transitionSpec = {
+                        (fadeIn(motion.enterTween()) + slideInVertically(motion.enterTween()) { 16 }) togetherWith
+                            fadeOut(motion.exitTween())
+                    },
+                    label = "homeViewMode",
+                    modifier = Modifier.fillMaxSize()
+                ) { activeView ->
                 if (activeView == HomeViewMode.GRID) {
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 264.dp),
@@ -651,6 +674,7 @@ private fun HomeMainContent(
                                             onOpen = { onOpenRecent(entry) },
                                             onTogglePin = { onTogglePinRecent(entry.uriString) },
                                             onRemove = { onRemoveRecent(entry.uriString) },
+                                            onRevealOrigin = onRevealOrigin,
                                             modifier = Modifier
                                                 .width(276.dp)
                                                 .animateItem(
@@ -692,7 +716,7 @@ private fun HomeMainContent(
                                     }
                                 }
                             }
-                            items(mainSectionFiles, key = { "grid_${it.uriString}" }) { entry ->
+                            itemsIndexed(mainSectionFiles, key = { _, it -> "grid_${it.uriString}" }) { index, entry ->
                                 HomeGalleryCard(
                                     entry = entry,
                                     thumbnailRevision = thumbnailRevision,
@@ -701,18 +725,22 @@ private fun HomeMainContent(
                                     onOpen = { onOpenRecent(entry) },
                                     onTogglePin = { onTogglePinRecent(entry.uriString) },
                                     onRemove = { onRemoveRecent(entry.uriString) },
-                                    modifier = Modifier.animateItem(
-                                        fadeInSpec = motion.enterTween(),
-                                        placementSpec = motion.crispSpring(),
-                                        fadeOutSpec = motion.exitTween()
-                                    )
+                                    onRevealOrigin = onRevealOrigin,
+                                    modifier = Modifier
+                                        .staggerIn(index)
+                                        .animateItem(
+                                            fadeInSpec = motion.enterTween(),
+                                            placementSpec = motion.crispSpring(),
+                                            fadeOutSpec = motion.exitTween()
+                                        )
                                 )
                             }
                             if (selectedNav == HomeNavSection.ALL && mainSectionFiles.size in 1..3 && searchQuery.isBlank() && selectedFormat == null) {
                                 item(key = "grid_open_dashed_tile") {
                                     DashedOpenFileCard(
                                         label = strings.openAFile,
-                                        onClick = onOpenFile
+                                        onClick = onOpenFile,
+                                        onRevealOrigin = onRevealOrigin
                                     )
                                 }
                             }
@@ -763,6 +791,7 @@ private fun HomeMainContent(
                                             onOpen = { onOpenRecent(entry) },
                                             onTogglePin = { onTogglePinRecent(entry.uriString) },
                                             onRemove = { onRemoveRecent(entry.uriString) },
+                                            onRevealOrigin = onRevealOrigin,
                                             modifier = Modifier
                                                 .width(260.dp)
                                                 .animateItem(
@@ -813,6 +842,7 @@ private fun HomeMainContent(
                                     onOpen = { onOpenRecent(entry) },
                                     onTogglePin = { onTogglePinRecent(entry.uriString) },
                                     onRemove = { onRemoveRecent(entry.uriString) },
+                                    onRevealOrigin = onRevealOrigin,
                                     modifier = Modifier.animateItem(
                                         fadeInSpec = motion.enterTween(),
                                         placementSpec = motion.crispSpring(),
@@ -825,6 +855,7 @@ private fun HomeMainContent(
                 }
             }
         }
+        }
     }
 }
 
@@ -836,20 +867,32 @@ private fun HomeSearchBar(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
+    val motion = LocalDvMotion.current
     val strings = LocalStrings.current
+    var isFocused by remember { mutableStateOf(false) }
+    val borderColor by animateColorAsState(
+        targetValue = if (isFocused) colors.accent.copy(alpha = 0.55f) else colors.hairlineBorder,
+        animationSpec = motion.fastTween(),
+        label = "homeSearchBorder"
+    )
+    val startPad by animateDpAsState(
+        targetValue = if (isFocused) 16.dp else 14.dp,
+        animationSpec = motion.fastTween(),
+        label = "homeSearchPad"
+    )
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .height(48.dp)
             .clip(DvShapes.control)
             .background(colors.cardSurface)
-            .border(BorderStroke(1.dp, colors.hairlineBorder), DvShapes.control)
-            .padding(start = 14.dp, end = 4.dp)
+            .border(BorderStroke(1.dp, borderColor), DvShapes.control)
+            .padding(start = startPad, end = 4.dp)
     ) {
         Icon(
             imageVector = Icons.Default.Search,
             contentDescription = null,
-            tint = colors.text3,
+            tint = if (isFocused) colors.accent else colors.text3,
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(10.dp))
@@ -874,6 +917,7 @@ private fun HomeSearchBar(
                 cursorBrush = SolidColor(colors.accent),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .onFocusChanged { isFocused = it.isFocused }
                     .testTag(DvTestTags.HOME_SEARCH_INPUT)
             )
         }
@@ -1120,13 +1164,19 @@ private fun ViewModeToggle(
 private fun DashedOpenFileCard(
     label: String,
     onClick: () -> Unit,
+    onRevealOrigin: (Offset) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
+    val anchorCenter = remember { object { var value = Offset.Unspecified } }
     Column(
         modifier = modifier
+            .revealAnchor { anchorCenter.value = it }
             .clip(DvShapes.galleryCard)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button) {
+                onRevealOrigin(anchorCenter.value)
+                onClick()
+            }
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -1177,6 +1227,7 @@ private fun HomeEmptyState(
     showGuideButton: Boolean,
     onPrimaryAction: () -> Unit,
     onOpenGuide: () -> Unit,
+    onRevealOrigin: (Offset) -> Unit = {},
     primaryButtonTag: String? = null,
     workspaces: List<ProjectWorkspace> = emptyList(),
     onCreateWorkspace: (String) -> Unit = {},
@@ -1186,10 +1237,12 @@ private fun HomeEmptyState(
     onExportWorkspaceZip: (ProjectWorkspace) -> Unit = {},
     onImportWorkspaceZip: () -> Unit = {},
     onRelinkDocument: (String, WorkspaceDocumentRef) -> Unit = { _, _ -> },
+    logoModifier: Modifier = Modifier,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
     val strings = LocalStrings.current
+    val primaryAnchorCenter = remember { object { var value = Offset.Unspecified } }
 
     Box(
         contentAlignment = Alignment.Center,
@@ -1234,8 +1287,13 @@ private fun HomeEmptyState(
                     leadingIcon = Icons.Default.FolderOpen,
                     primary = true,
                     height = 48.dp,
-                    onClick = onPrimaryAction,
-                    modifier = if (primaryButtonTag != null) Modifier.testTag(primaryButtonTag) else Modifier
+                    onClick = {
+                        onRevealOrigin(primaryAnchorCenter.value)
+                        onPrimaryAction()
+                    },
+                    modifier = Modifier
+                        .revealAnchor { primaryAnchorCenter.value = it }
+                        .let { if (primaryButtonTag != null) it.testTag(primaryButtonTag) else it }
                 )
                 if (showGuideButton) {
                     DvTextButton(

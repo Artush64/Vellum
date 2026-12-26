@@ -51,7 +51,19 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.designviewer.app.model.computeMenuOriginOffsetSign
+import com.designviewer.app.model.computeToggleSquashScale
+import com.designviewer.app.model.snapSliderToMagneticDetent
+import com.designviewer.app.ui.motion.VellumDotMatrixLoader
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -249,6 +261,7 @@ fun DvTextButton(
     primary: Boolean = false,
     destructive: Boolean = false,
     enabled: Boolean = true,
+    isLoading: Boolean = false,
     fillWidth: Boolean = false,
     height: Dp = DvSpacing.iconButton
 ) {
@@ -258,9 +271,10 @@ fun DvTextButton(
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isPressed by interactionSource.collectIsPressedAsState()
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val effectiveEnabled = enabled && !isLoading
 
     val targetBg = when {
-        !enabled -> if (primary) colors.accent.copy(alpha = 0.38f) else Color.Transparent
+        !effectiveEnabled -> if (primary) colors.accent.copy(alpha = 0.38f) else Color.Transparent
         destructive -> colors.warnTint
         primary && isPressed -> colors.accent.copy(alpha = 0.85f)
         primary -> colors.accent
@@ -286,13 +300,13 @@ fun DvTextButton(
         modifier = modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             .height(height)
-            .dvFocusRing(isFocused && enabled, colors.accent, 14.dp)
+            .dvFocusRing(isFocused && effectiveEnabled, colors.accent, 14.dp)
             .clip(DvShapes.button)
             .background(bg)
-            .hoverable(interactionSource = interactionSource, enabled = enabled)
-            .focusable(enabled = enabled, interactionSource = interactionSource)
+            .hoverable(interactionSource = interactionSource, enabled = effectiveEnabled)
+            .focusable(enabled = effectiveEnabled, interactionSource = interactionSource)
             .clickable(
-                enabled = enabled,
+                enabled = effectiveEnabled,
                 role = Role.Button,
                 interactionSource = interactionSource,
                 indication = null,
@@ -300,9 +314,12 @@ fun DvTextButton(
             )
             .semantics { this.selected = selected }
             .padding(horizontal = 14.dp)
-            .alpha(if (enabled || primary) 1f else 0.38f)
+            .alpha(if (effectiveEnabled || primary || isLoading) 1f else 0.38f)
     ) {
-        if (leadingIcon != null) {
+        if (isLoading) {
+            VellumDotMatrixLoader(compact = true, color = fg)
+            Spacer(modifier = Modifier.width(10.dp))
+        } else if (leadingIcon != null) {
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
@@ -574,6 +591,19 @@ fun DvSwitch(
 ) {
     val colors = LocalDvColors.current
     val motion = LocalDvMotion.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val squash = computeToggleSquashScale(isPressed = isPressed, reducedMotion = motion.reduced)
+    val thumbScaleX by animateFloatAsState(
+        targetValue = squash.scaleX,
+        animationSpec = motion.snappySpring(),
+        label = "dvSwitchScaleX"
+    )
+    val thumbScaleY by animateFloatAsState(
+        targetValue = squash.scaleY,
+        animationSpec = motion.snappySpring(),
+        label = "dvSwitchScaleY"
+    )
     val trackColor by animateColorAsState(
         targetValue = if (checked) colors.accent else colors.hover,
         animationSpec = tween(motion.baseMs),
@@ -597,6 +627,8 @@ fun DvSwitch(
             .clickable(
                 enabled = enabled,
                 role = Role.Switch,
+                interactionSource = interactionSource,
+                indication = null,
                 onClick = { onCheckedChange(!checked) }
             )
             .alpha(if (enabled) 1f else 0.38f)
@@ -613,6 +645,10 @@ fun DvSwitch(
                 modifier = Modifier
                     .offset(x = thumbOffset)
                     .size(20.dp)
+                    .graphicsLayer {
+                        scaleX = thumbScaleX
+                        scaleY = thumbScaleY
+                    }
                     .clip(CircleShape)
                     .background(thumbColor)
             )
@@ -622,6 +658,7 @@ fun DvSwitch(
 
 /**
  * 3.8 DvSlider — 4dp track, 22dp accent thumb, >= 40dp touch target, right-aligned mono value label.
+ * Includes optional magnetic detents with subtle haptic confirmation.
  */
 @Composable
 fun DvSlider(
@@ -629,16 +666,28 @@ fun DvSlider(
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float> = 0f..100f,
     valueLabel: String? = "${value.roundToInt()}%",
+    magneticDetents: List<Float> = listOf(0f, 25f, 50f, 75f, 100f),
+    magneticThreshold: Float = 2.5f,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
+    val haptic = LocalHapticFeedback.current
+    var lastDetent by remember { mutableStateOf<Float?>(null) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
     ) {
         Slider(
             value = value,
-            onValueChange = onValueChange,
+            onValueChange = { raw ->
+                val snapped = snapSliderToMagneticDetent(raw, magneticDetents, magneticThreshold)
+                val hitDetent = if (snapped != raw) snapped else null
+                if (hitDetent != null && hitDetent != lastDetent) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                lastDetent = hitDetent
+                onValueChange(snapped)
+            },
             valueRange = valueRange,
             colors = SliderDefaults.colors(
                 thumbColor = colors.accent,
@@ -673,13 +722,19 @@ fun DvMenuContainer(
 ) {
     val colors = LocalDvColors.current
     val motion = LocalDvMotion.current
+    val density = LocalDensity.current
+    val startOffsetPx = remember(transformOrigin, density) {
+        with(density) { computeMenuOriginOffsetSign(transformOrigin.pivotFractionY) * 6.dp.toPx() }
+    }
     val alphaAnim = remember { Animatable(if (motion.reduced) 1f else 0f) }
     val scaleAnim = remember { Animatable(if (motion.reduced) 1f else 0.94f) }
+    val offsetYAnim = remember { Animatable(if (motion.reduced) 0f else startOffsetPx) }
 
     LaunchedEffect(Unit) {
         if (!motion.reduced) {
             launch { alphaAnim.animateTo(1f, tween(motion.fastMs, easing = FastOutSlowInEasing)) }
             launch { scaleAnim.animateTo(1f, motion.crispSpring()) }
+            launch { offsetYAnim.animateTo(0f, motion.crispSpring()) }
         }
     }
 
@@ -693,6 +748,7 @@ fun DvMenuContainer(
                 alpha = alphaAnim.value
                 scaleX = scaleAnim.value
                 scaleY = scaleAnim.value
+                translationY = offsetYAnim.value
                 this.transformOrigin = transformOrigin
             }
     ) {
@@ -785,6 +841,68 @@ fun DvAnimatedDialogSurface(
 }
 
 /**
+ * Dialog wrapper with smooth studio entrance and a crisp 110ms fast-exit animation
+ * before invoking [onDismissRequest]. Respects reduced-motion settings.
+ */
+@Composable
+fun DvFastExitDialog(
+    onDismissRequest: () -> Unit,
+    properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false),
+    surfaceModifier: Modifier = Modifier,
+    content: @Composable (requestDismiss: () -> Unit) -> Unit
+) {
+    val colors = LocalDvColors.current
+    val motion = LocalDvMotion.current
+    val scope = rememberCoroutineScope()
+    val alphaAnim = remember { Animatable(if (motion.reduced) 1f else 0f) }
+    val scaleAnim = remember { Animatable(if (motion.reduced) 1f else 0.95f) }
+    var isExiting by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (!motion.reduced) {
+            launch { alphaAnim.animateTo(1f, tween(motion.enterMs, easing = FastOutSlowInEasing)) }
+            launch { scaleAnim.animateTo(1f, motion.crispSpring()) }
+        }
+    }
+
+    val requestDismiss: () -> Unit = {
+        if (!isExiting) {
+            if (motion.reduced) {
+                isExiting = true
+                onDismissRequest()
+            } else {
+                isExiting = true
+                scope.launch {
+                    val a = launch { alphaAnim.animateTo(0f, tween(110, easing = FastOutSlowInEasing)) }
+                    val s = launch { scaleAnim.animateTo(0.96f, tween(110, easing = FastOutSlowInEasing)) }
+                    a.join()
+                    s.join()
+                    onDismissRequest()
+                }
+            }
+        }
+    }
+
+    Dialog(
+        onDismissRequest = requestDismiss,
+        properties = properties
+    ) {
+        DvFloatingSurface(
+            shape = DvShapes.panel,
+            elevation = DvElevation.floatMenu,
+            tint = colors.solid,
+            modifier = surfaceModifier.graphicsLayer {
+                alpha = alphaAnim.value
+                scaleX = scaleAnim.value
+                scaleY = scaleAnim.value
+            }
+        ) {
+            content(requestDismiss)
+        }
+    }
+}
+
+/**
  * 3.10 DvToast — `solid` pill, full round, 12×20dp padding, 14sp/500, optional inline action (e.g. Undo).
  */
 @Composable
@@ -795,11 +913,25 @@ fun DvToast(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
+    val motion = LocalDvMotion.current
+    val pulseScale = remember { Animatable(if (motion.reduced) 1f else 0.96f) }
+    LaunchedEffect(message) {
+        if (!motion.reduced) {
+            pulseScale.snapTo(0.96f)
+            pulseScale.animateTo(1.02f, tween(110, easing = FastOutSlowInEasing))
+            pulseScale.animateTo(1f, tween(120, easing = FastOutSlowInEasing))
+        } else {
+            pulseScale.snapTo(1f)
+        }
+    }
     DvFloatingSurface(
         shape = DvShapes.full,
         tint = colors.solid,
         elevation = DvElevation.floatPrimary,
-        modifier = modifier
+        modifier = modifier.graphicsLayer {
+            scaleX = pulseScale.value
+            scaleY = pulseScale.value
+        }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

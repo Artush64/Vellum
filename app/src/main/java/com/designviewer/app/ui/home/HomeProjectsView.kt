@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -48,6 +49,7 @@ import com.designviewer.app.ui.components.DvIconButton
 import com.designviewer.app.ui.components.DvIconButtonSize
 import com.designviewer.app.ui.components.DvTextButton
 import com.designviewer.app.ui.i18n.LocalStrings
+import com.designviewer.app.ui.motion.revealAnchor
 import com.designviewer.app.ui.theme.DvShapes
 import com.designviewer.app.ui.theme.DvType
 import com.designviewer.app.ui.theme.LocalDvColors
@@ -64,6 +66,7 @@ fun HomeProjectsView(
     onExportWorkspaceZip: (ProjectWorkspace) -> Unit,
     onImportWorkspaceZip: () -> Unit,
     onRelinkDocument: (workspaceId: String, docRef: WorkspaceDocumentRef) -> Unit,
+    onRevealOrigin: (Offset) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
@@ -224,14 +227,17 @@ fun HomeProjectsView(
 
                         ws.documents.forEach { docRef ->
                             val hasLocalUri = docRef.uriString.isNotBlank()
+                            val docAnchorCenter = remember { object { var value = Offset.Unspecified } }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .revealAnchor { docAnchorCenter.value = it }
                                     .clip(DvShapes.control)
                                     .background(colors.soft)
                                     .clickable(role = Role.Button) {
                                         if (hasLocalUri) {
+                                            onRevealOrigin(docAnchorCenter.value)
                                             onOpenWorkspaceDoc(docRef)
                                         } else {
                                             onRelinkDocument(ws.id, docRef)

@@ -25,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.designviewer.app.android.ExportFormat
 import com.designviewer.app.android.ExportScale
 import com.designviewer.app.ui.i18n.LocalStrings
@@ -48,15 +47,12 @@ fun ExportDialog(
     var scale by remember { mutableStateOf(ExportScale.PRINT_2X) }
     var includeAnnotations by remember { mutableStateOf(hasAnnotations) }
 
-    Dialog(
+    DvFastExitDialog(
         onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        DvAnimatedDialogSurface(
-            modifier = Modifier
-                .widthIn(min = 340.dp, max = 440.dp)
-                .testTag(com.designviewer.app.ui.testing.DvTestTags.EXPORT_DIALOG)
-        ) {
+        surfaceModifier = Modifier
+            .widthIn(min = 340.dp, max = 440.dp)
+            .testTag(com.designviewer.app.ui.testing.DvTestTags.EXPORT_DIALOG)
+    ) { requestDismiss ->
             Column(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.padding(24.dp)
@@ -75,7 +71,7 @@ fun ExportDialog(
                         icon = Icons.Default.Close,
                         contentDescription = strings.close,
                         size = DvIconButtonSize.COMPACT,
-                        onClick = onDismiss
+                        onClick = requestDismiss
                     )
                 }
 
@@ -161,6 +157,5 @@ fun ExportDialog(
                     )
                 }
             }
-        }
     }
 }

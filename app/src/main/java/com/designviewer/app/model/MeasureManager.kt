@@ -55,8 +55,9 @@ class MeasureManager(
     }
 
     fun moveMeasurePoint(index: Int, point: Pair<Float, Float>) {
-        val currentPts = if (_measureMode == MeasureMode.LINE && _measureLine != null && _measurePoints.size < 2) {
-            listOf(_measureLine!!.start, _measureLine!!.end)
+        val line = _measureLine
+        val currentPts = if (_measureMode == MeasureMode.LINE && line != null && _measurePoints.size < 2) {
+            listOf(line.start, line.end)
         } else {
             _measurePoints
         }

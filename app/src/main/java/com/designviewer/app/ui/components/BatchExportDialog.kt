@@ -38,8 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.designviewer.app.android.BatchExportMode
 import com.designviewer.app.android.BatchExportResult
@@ -89,15 +87,12 @@ fun BatchExportDialog(
         else exportable.filter { it.formatName.equals(filterFmt, ignoreCase = true) }
     }
 
-    Dialog(
+    DvFastExitDialog(
         onDismissRequest = { if (!isRunning) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        DvAnimatedDialogSurface(
-            modifier = Modifier
-                .padding(24.dp)
-                .widthIn(min = 360.dp, max = 660.dp)
-        ) {
+        surfaceModifier = Modifier
+            .padding(24.dp)
+            .widthIn(min = 360.dp, max = 660.dp)
+    ) { requestDismiss ->
             Column(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier
@@ -130,7 +125,7 @@ fun BatchExportDialog(
                         contentDescription = strings.close,
                         size = DvIconButtonSize.COMPACT,
                         enabled = !isRunning,
-                        onClick = onDismiss
+                        onClick = { if (!isRunning) requestDismiss() }
                     )
                 }
 
@@ -262,6 +257,7 @@ fun BatchExportDialog(
                         text = "${strings.batchStartBtn} (${selectedEntries.size})",
                         leadingIcon = Icons.Default.Download,
                         primary = true,
+                        isLoading = isRunning,
                         enabled = !isRunning && selectedEntries.isNotEmpty(),
                         onClick = {
                             isRunning = true
@@ -289,7 +285,6 @@ fun BatchExportDialog(
                     )
                 }
             }
-        }
     }
 }
 

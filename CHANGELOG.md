@@ -7,6 +7,30 @@
 
 ## [Unreleased] - 2026-12-26
 
+### Added — Vellum UI Motion System (Phases 0–6)
+
+- **Phase 0 Closeout:**
+  - Single themed `VellumIntro` invocation in `DesignViewerApp.kt` (duplicate unthemed wrapper excluded).
+  - Removed duplicate `.staggerIn(0)` from `HomeGalleryCard` (`HomeFileCards.kt`).
+  - Added tap-origin propagation (`Modifier.revealAnchor` with `isAttached && size > 0` guard) from Home cards, compact rows, dashed tile, workspace doc rows, and Open buttons into `RevealOverlay`.
+  - Added `.gitattributes` binary rules for `test_samples/*` and restored `test_samples/sample_sublayers.ai` (2,255 bytes) so `LayerReorderTest` passes 6/6.
+  - Removed pre-existing `!!` in `MeasureManager.kt` (**0 `!!` matches** in `app/src/main/java`).
+- **Phase 1 — Image & Document Interactions:**
+  - Added pure-Kotlin `VellumMotionMath.kt` and `VellumMotionMathTest.kt` (11 unit tests).
+  - Added `bendingCardPress` (`HomeGalleryCard`), `RevealOverlay(enableBendingZoom)` (disabled for `Model3D`), and `blurredPageSlide` (`AiViewerPane`, `InddViewerPane`).
+- **Phase 2 — Navigation & Overlays:**
+  - Added `DvFastExitDialog` (110 ms exit) in `ExportDialog`, `BatchExportDialog`, and `PageNavigatorDialog`.
+  - Added origin-aware vertical entrance offset in `DvMenuContainer` with explicit `TransformOrigin`s in `FloatingTopChrome`.
+  - Upgraded `ToolRail` to a single shared traveling tooltip `Popup` for S Pen hover and long-press.
+- **Phase 3 — Controls & Feedback:**
+  - Added magnetic detents with haptic tick to `DvSlider`, press squash to `DvSwitch`, button-to-progress (`isLoading`) to `DvTextButton` (used in `BatchExportDialog`), entrance pulse to `DvToast`, and `Modifier.pulseConfirm`.
+- **Phase 4 — Loading & Content:**
+  - Added `VellumDotMatrixLoader` (3×3 grid & compact 3×1 inline) and wired into `DesignViewerApp`'s loading overlay.
+  - Added calm skeleton pulse handoff to `ThumbnailGridPlaceholder` (`HomeFileCards.kt`) and focus transition to `HomeSearchBar` (`HomeScreen.kt`).
+- **Phase 5 — Advanced Patterns:**
+  - Added animated gap-opening reorder spacing around drop targets in `FloatingLayersPanel.kt`.
+  - Preserved existing expand-in-place (`DvLayerDetail`, `HomeProjectsView`), rotating folder chevrons, and native Android 12+ edge elasticity.
+
 ### Fixed
 
 - **BatchExporter Temp File Cleanup** (Production Readiness)

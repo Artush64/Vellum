@@ -51,6 +51,7 @@ import com.designviewer.app.ui.components.HighResRegion
 import com.designviewer.app.ui.components.ViewportBounds
 import com.designviewer.app.ui.components.ZoomableCanvas
 import com.designviewer.app.ui.i18n.LocalStrings
+import com.designviewer.app.ui.motion.blurredPageSlide
 import com.designviewer.app.ui.layers.FloatingLayersPanel
 import com.designviewer.app.ui.layers.LayerEyeState
 import com.designviewer.app.ui.layers.PanelFolderDestination
@@ -575,7 +576,9 @@ fun AiViewerPane(
                 onCompareSplitChanged = onCompareSplitChanged,
                 onSingleTapCanvas = onSingleTapCanvas,
                 onViewportSettled = onViewportSettled,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blurredPageSlide(pageKey = currentPageIndex)
             )
         }
 
