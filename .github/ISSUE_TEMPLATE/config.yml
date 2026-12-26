@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Architecture & Developer Guide
+    url: https://github.com/Artush64/Vellum/blob/main/ARCHITECTURE.md
+    about: High-level overview of Vellum's offline-first architecture and file parsers.
+  - name: Contributor Guidelines
+    url: https://github.com/Artush64/Vellum/blob/main/CONTRIBUTING.md
+    about: Build instructions, test commands, and coding conventions.

@@ -2,7 +2,6 @@ package com.designviewer.app.ui
 
 import androidx.activity.compose.BackHandler
 import android.net.Uri
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -13,7 +12,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -38,7 +36,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -105,6 +103,9 @@ import com.designviewer.app.ui.components.VersionHistorySheet
 import com.designviewer.app.ui.home.HomeScreen
 import com.designviewer.app.ui.i18n.LocalStrings
 import com.designviewer.app.ui.i18n.stringsFor
+import com.designviewer.app.ui.motion.RevealOverlay
+import com.designviewer.app.ui.motion.VellumDotMatrixLoader
+import com.designviewer.app.ui.motion.VellumIntro
 import com.designviewer.app.ui.theme.DesignViewerTheme
 import com.designviewer.app.ui.testing.DvTestTags
 import com.designviewer.app.ui.theme.DvElevation
@@ -198,6 +199,8 @@ private fun DesignViewerContent(
     var showFileInfoSheet by rememberSaveable { mutableStateOf(false) }
     var firstLaunchGuideTriggered by rememberSaveable { mutableStateOf(false) }
     var activeMenu by rememberSaveable { mutableStateOf(ActiveFloatingMenu.NONE) }
+    var revealOrigin by remember { mutableStateOf(Offset.Unspecified) }
+    var isViewerSettledOpaque by remember { mutableStateOf(false) }
 
     val hasOpenSheetOrDialog = showExportDialog || showSettingsDialog || showGuideDialog ||
         showBridgeDialog != null || showRegisterSheet || showPinsSheet ||
@@ -350,6 +353,11 @@ private fun DesignViewerContent(
         }
     }
 
+    VellumIntro(
+        background = colors.homeBg,
+        accentGlow = colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.10f),
+        logo = { DesignViewerLogoMark(size = 30.dp) }
+    ) { logoModifier ->
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -408,52 +416,52 @@ private fun DesignViewerContent(
                 true
             }
     ) {
-        // ---- Base Layer: HomeScreen OR Full-Bleed Edge-to-Edge Document Canvas ----
-        AnimatedContent(
-            targetState = state.document,
-            contentKey = { doc -> doc?.let { "${it.format.name}_${it.fileName}" } ?: "home" },
-            transitionSpec = {
-                (fadeIn(motion.enterTween()) + scaleIn(initialScale = 0.975f, animationSpec = motion.crispSpring())) togetherWith
-                    (fadeOut(motion.exitTween()) + scaleOut(targetScale = 0.985f, animationSpec = motion.exitTween()))
+        // ---- Base Layer: HomeScreen unmounted once viewer settles opaque (prevents focus/animation leaks) ----
+        if (!isViewerSettledOpaque || state.document == null) {
+        HomeScreen(
+            recentFiles = state.recentFiles,
+            thumbnailRevision = state.thumbnailRevision,
+            currentLanguage = state.settings.language,
+            themeMode = state.settings.themeMode,
+            loadThumbnail = viewModel::loadThumbnailBitmap,
+            onOpenFile = onRequestOpenFile,
+            onOpenRecent = { entry -> onOpenRecentUri(Uri.parse(entry.uriString)) },
+            onTogglePinRecent = viewModel::togglePinRecent,
+            onRemoveRecent = viewModel::removeRecent,
+            onClearRecents = viewModel::clearRecentFiles,
+            onToggleTheme = viewModel::toggleThemeMode,
+            onSelectLanguage = viewModel::setLanguage,
+            onOpenSettings = { showSettingsDialog = true },
+            onOpenGuide = { showGuideDialog = true },
+            onOpenInteractiveTour = { showWalkthroughDialog = true },
+            onOpenBatchExport = { showBatchExportDialog = true },
+            showBridgeSync = state.settings.enableDesktopBridge,
+            onOpenBridgeSync = { showBridgeDialog = com.designviewer.app.ui.components.BridgeDialogTab.SYNC },
+            workspaces = state.workspaces,
+            onCreateWorkspace = viewModel::createWorkspace,
+            onDeleteWorkspace = viewModel::deleteWorkspace,
+            onAttachRecentToWorkspace = { wsId, entry ->
+                viewModel.attachRecentToWorkspace(context, wsId, entry)
             },
-            label = "screenTransition",
-            modifier = Modifier.fillMaxSize()
+            onOpenWorkspaceDoc = { ref ->
+                if (ref.uriString.isNotBlank()) onOpenRecentUri(Uri.parse(ref.uriString))
+            },
+            onExportWorkspaceZip = onRequestExportWorkspaceZip,
+            onImportWorkspaceZip = onRequestImportWorkspaceZip,
+            onRelinkDocument = onRequestRelinkDoc,
+            onRevealOrigin = { revealOrigin = it },
+            logoModifier = logoModifier
+        )
+        }
+
+        RevealOverlay(
+            target = state.document,
+            origin = revealOrigin,
+            enableRevealAnimation = { it !is LoadedDesignDocument.Model3D },
+            enableBendingZoom = { it !is LoadedDesignDocument.Model3D },
+            onSettledOpaqueChanged = { isViewerSettledOpaque = it }
         ) { targetDoc ->
             when (targetDoc) {
-                null -> {
-                    HomeScreen(
-                        recentFiles = state.recentFiles,
-                        thumbnailRevision = state.thumbnailRevision,
-                        currentLanguage = state.settings.language,
-                        themeMode = state.settings.themeMode,
-                        loadThumbnail = viewModel::loadThumbnailBitmap,
-                        onOpenFile = onRequestOpenFile,
-                        onOpenRecent = { entry -> onOpenRecentUri(Uri.parse(entry.uriString)) },
-                        onTogglePinRecent = viewModel::togglePinRecent,
-                        onRemoveRecent = viewModel::removeRecent,
-                        onClearRecents = viewModel::clearRecentFiles,
-                        onToggleTheme = viewModel::toggleThemeMode,
-                        onSelectLanguage = viewModel::setLanguage,
-                        onOpenSettings = { showSettingsDialog = true },
-                        onOpenGuide = { showGuideDialog = true },
-                        onOpenInteractiveTour = { showWalkthroughDialog = true },
-                        onOpenBatchExport = { showBatchExportDialog = true },
-                        showBridgeSync = state.settings.enableDesktopBridge,
-                        onOpenBridgeSync = { showBridgeDialog = com.designviewer.app.ui.components.BridgeDialogTab.SYNC },
-                        workspaces = state.workspaces,
-                        onCreateWorkspace = viewModel::createWorkspace,
-                        onDeleteWorkspace = viewModel::deleteWorkspace,
-                        onAttachRecentToWorkspace = { wsId, entry ->
-                            viewModel.attachRecentToWorkspace(context, wsId, entry)
-                        },
-                        onOpenWorkspaceDoc = { ref ->
-                            if (ref.uriString.isNotBlank()) onOpenRecentUri(Uri.parse(ref.uriString))
-                        },
-                        onExportWorkspaceZip = onRequestExportWorkspaceZip,
-                        onImportWorkspaceZip = onRequestImportWorkspaceZip,
-                        onRelinkDocument = onRequestRelinkDoc
-                    )
-                }
 
                 is LoadedDesignDocument.Psd -> {
                     PsdViewerPane(
@@ -1091,13 +1099,9 @@ private fun DesignViewerContent(
                         modifier = Modifier.padding(horizontal = 36.dp, vertical = 28.dp)
                     ) {
                         DesignViewerLogoMark(size = 50.dp)
+                        Spacer(modifier = Modifier.height(18.dp))
+                        VellumDotMatrixLoader(color = colors.accent)
                         Spacer(modifier = Modifier.height(16.dp))
-                        CircularProgressIndicator(
-                            color = colors.accent,
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
                         Text(
                             text = strings.loadingDocument,
                             color = colors.text,
@@ -1336,5 +1340,6 @@ private fun DesignViewerContent(
                 }
             }
         }
+    }
     }
 }

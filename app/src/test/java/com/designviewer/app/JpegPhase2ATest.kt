@@ -147,6 +147,21 @@ class JpegPhase2ATest {
     }
 
     @Test
+    fun magicBytesTakePrecedenceOverMisleadingExtensionAndPreserveAi() {
+        val jpegHeader = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
+        assertEquals(DesignFormat.JPEG, DesignFormat.fromFileNameOrBytes("misnamed.pdf", jpegHeader))
+        assertEquals(DesignFormat.JPEG, DesignFormat.fromFileNameOrBytes("misnamed.psd", jpegHeader))
+        assertEquals(DesignFormat.JPEG, DesignFormat.fromFileNameOrBytes("misnamed.tif", jpegHeader))
+
+        val psdHeader = "8BPS".toByteArray(Charsets.US_ASCII)
+        assertEquals(DesignFormat.PSD, DesignFormat.fromFileNameOrBytes("wrong.jpg", psdHeader))
+
+        val pdfHeader = "%PDF-1.7".toByteArray(Charsets.US_ASCII)
+        assertEquals(DesignFormat.AI, DesignFormat.fromFileNameOrBytes("vector.ai", pdfHeader))
+        assertEquals(DesignFormat.PDF, DesignFormat.fromFileNameOrBytes("doc.jpg", pdfHeader))
+    }
+
+    @Test
     fun computeSampleSizeBoundsNormalHugeAndEdgeDimensions() {
         val decoder = com.designviewer.app.android.JpegImageDecoder
         assertEquals(1, decoder.computeSampleSize(800, 600, 2560))

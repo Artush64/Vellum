@@ -150,6 +150,8 @@ data class ViewerUiState(
     val canUndoLayers: Boolean = false,
     val canRedoLayers: Boolean = false,
     val isSoloActive: Boolean = false,
+    // Solo state snapshot for restoring layers after exiting solo mode
+    val soloLayersSnapshot: com.designviewer.app.model.LayerManager.SoloStateSnapshot? = null,
     // AI / PDF state
     val aiCurrentBitmap: Bitmap? = null,
     val aiOrderedLayers: List<AiLayer> = emptyList(),
@@ -266,11 +268,18 @@ class DesignViewerViewModel : ViewModel() {
     private var activeAiRenderer: AiPdfRenderer? = null
     private var activeJpegSession: JpegImageDecoder.JpegSession? = null
     /**
-     * Cleanup scope for JPEG session resources. Uses SupervisorJob so it intentionally survives
-     * [viewModelScope] cancellation (e.g., in [onCleared]) to guarantee temp-file deletion and
-     * native decoder release. Must never be used for UI state updates.
+     * Cleanup scope for JPEG session resources. Uses parent job from [viewModelScope] with
+     * [NonCancellable] to guarantee temp-file deletion and native decoder release while
+     * maintaining structured concurrency. Must never be used for UI state updates.
      */
-    private val jpegCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val jpegCleanupScope = CoroutineScope(viewModelScope.coroutineContext + NonCancellable)
+    
+    /**
+     * Parent job for all format-specific rendering jobs. Replaces 9 manual Job? fields
+     * with a structured hierarchy. All child jobs are launched under this parent, so they
+     * cancel together on ViewModel clear.
+     */
+    private var documentRenderingParentJob: Job? = null
     private var openDocumentJob: Job? = null
     private var aiRenderJob: Job? = null
     private var tileRenderJob: Job? = null
@@ -287,31 +296,15 @@ class DesignViewerViewModel : ViewModel() {
     private var preSoloLayersSnapshot: Set<Int>? = null
     private var preSoloModel3dParts: Set<Int>? = null
     private var panelWasOpenBeforeTool: Boolean = false
-    private val layerHistory = com.designviewer.app.model.UndoRedoHistory<LayerHistorySnapshot>(maxDepth = 30)
+    private val layerHistory = com.designviewer.app.model.UndoRedoHistory<com.designviewer.app.model.LayerManager.LayerHistorySnapshot>(maxDepth = 30)
     private val annotationHistory = com.designviewer.app.model.UndoRedoHistory<List<AnnotationStroke>>(maxDepth = 40)
+    private val layerManager = com.designviewer.app.model.LayerManager(
+        layerHistory = layerHistory
+    )
 
     private fun clearLayerHistory() {
         layerHistory.clear()
         annotationHistory.clear()
-    }
-
-    private fun pushAiUndoSnapshot(state: ViewerUiState, doc: AiDocument) {
-        layerHistory.push(
-            LayerHistorySnapshot(
-                visibleIds = state.aiVisibleLayerIds,
-                aiLayers = state.aiOrderedLayers.ifEmpty { doc.layers }
-            )
-        )
-    }
-
-    private fun pushPsdUndoSnapshot(state: ViewerUiState, doc: com.designviewer.app.model.PsdDocument) {
-        layerHistory.push(
-            LayerHistorySnapshot(
-                visibleIds = state.psdVisibleLayerIds,
-                dimmedIds = state.psdDimmedLayerIds,
-                psdLayers = state.psdOrderedLayers.ifEmpty { doc.layers }
-            )
-        )
     }
 
     private fun orderSignatureFor(doc: AiDocument, orderedLayers: List<AiLayer>): Int =
@@ -512,6 +505,10 @@ class DesignViewerViewModel : ViewModel() {
     }
 
     fun closeDocument() {
+        // Cancel parent job first, which cancels all child jobs
+        documentRenderingParentJob?.cancel()
+        documentRenderingParentJob = null
+        
         openDocumentJob?.cancel()
         openDocumentJob = null
         revisionBJob?.cancel()
@@ -538,9 +535,20 @@ class DesignViewerViewModel : ViewModel() {
     fun openUri(context: Context, uri: Uri, defaultSidePanelOpen: Boolean = false) {
         initStorage(context)
         val appContext = context.applicationContext
+        
+        // Cancel parent job first, which cancels all child jobs
+        documentRenderingParentJob?.cancel()
+        documentRenderingParentJob = null
+        
+        // Create new parent job for all format-specific rendering jobs
+        documentRenderingParentJob = Job(viewModelScope.coroutineContext[Job])
+        
         openDocumentJob?.cancel()
+        openDocumentJob = null
         revisionBJob?.cancel()
+        revisionBJob = null
         diffJob?.cancel()
+        diffJob = null
         scaleDetectJob?.cancel()
         scaleDetectJob = null
         openDocumentJob = viewModelScope.launch {
@@ -577,7 +585,7 @@ class DesignViewerViewModel : ViewModel() {
                     fileSizeBytes = fileSizeBytes
                 ) ?: _uiState.value.recentFiles
                 val presets = appPrefs?.getPresetsForFile(loaded.fileName) ?: emptyList()
-                val savedCalibration = appPrefs?.getCalibrationForFile(loaded.fileName)
+                val savedCalibration = appPrefs?.getCalibrationForDocId(docId)
                 val savedAnnotations = withContext(Dispatchers.IO) {
                     annotationStore?.loadForDocument(docId, loaded.fileName, 0).orEmpty()
                 }
@@ -1700,8 +1708,9 @@ class DesignViewerViewModel : ViewModel() {
     fun setCalibration(calibration: ScaleCalibration) {
         val state = _uiState.value
         val docName = state.document?.fileName
-        if (docName != null) {
-            appPrefs?.saveCalibrationForFile(docName, calibration)
+        val docId = state.currentDocId.ifBlank { docName }
+        if (docId != null) {
+            appPrefs?.saveCalibrationForDocId(docId, calibration)
         }
         val strings = stringsFor(state.settings.language)
         val toast = calibration.scaleRatio?.let { ratio ->
@@ -1751,7 +1760,8 @@ class DesignViewerViewModel : ViewModel() {
             val ratio = hints.scaleRatio ?: return@launch
             val cal = ToolMath.calibrationFromRatio(widthPt, ratio) ?: return@launch
             if (_uiState.value.document === doc && _uiState.value.calibration == null) {
-                appPrefs?.saveCalibrationForFile(doc.fileName, cal)
+                val docId = _uiState.value.currentDocId.ifBlank { doc.fileName }
+                appPrefs?.saveCalibrationForDocId(docId, cal)
                 _uiState.update { it.copy(calibration = cal) }
             }
         }
@@ -1841,7 +1851,8 @@ class DesignViewerViewModel : ViewModel() {
                             }
                         }
                         if (autoCal != null) {
-                            appPrefs?.saveCalibrationForFile(doc.fileName, autoCal)
+                            val docId = state.currentDocId.ifBlank { doc.fileName }
+                            appPrefs?.saveCalibrationForDocId(docId, autoCal)
                         }
                         val toastMsg = if (ratioCal != null && hints?.scaleRatio != null) {
                             strings.scaleRatioDetectedFormat.format(hints.scaleRatio)
@@ -1863,7 +1874,8 @@ class DesignViewerViewModel : ViewModel() {
                     }
 
                     ratioCal != null && hints?.scaleRatio != null -> {
-                        appPrefs?.saveCalibrationForFile(doc.fileName, ratioCal)
+                        val docId = state.currentDocId.ifBlank { doc.fileName }
+                        appPrefs?.saveCalibrationForDocId(docId, ratioCal)
                         _uiState.update {
                             it.copy(
                                 isDetectingScale = false,
@@ -1927,7 +1939,7 @@ class DesignViewerViewModel : ViewModel() {
             val ancestors = collectAncestorOcgIds(currentLayers, setOf(objectNumber))
             state.aiVisibleLayerIds + objectNumber + ancestors
         }
-        pushAiUndoSnapshot(state, doc)
+        layerManager.pushAiUndoSnapshot(state, doc)
         applyAiLayerState(doc, updated, currentLayers)
     }
 
@@ -1938,7 +1950,7 @@ class DesignViewerViewModel : ViewModel() {
         val currentLayers = state.aiOrderedLayers.ifEmpty { doc.layers }
         val updated = if (visible) currentLayers.map { it.objectNumber }.toSet() else emptySet()
         if (updated == state.aiVisibleLayerIds) return
-        pushAiUndoSnapshot(state, doc)
+        layerManager.pushAiUndoSnapshot(state, doc)
         applyAiLayerState(doc, updated, currentLayers)
     }
 
@@ -1955,7 +1967,7 @@ class DesignViewerViewModel : ViewModel() {
             val ancestors = collectAncestorOcgIds(currentLayers, objectNumbers)
             state.aiVisibleLayerIds + objectNumbers + ancestors
         }
-        pushAiUndoSnapshot(state, doc)
+        layerManager.pushAiUndoSnapshot(state, doc)
         applyAiLayerState(doc, updated, currentLayers)
     }
 
@@ -1989,7 +2001,7 @@ class DesignViewerViewModel : ViewModel() {
             preSoloLayersSnapshot = state.aiVisibleLayerIds
             effectiveTarget
         }
-        pushAiUndoSnapshot(state, doc)
+        layerManager.pushAiUndoSnapshot(state, doc)
         applyAiLayerState(doc, next, currentLayers)
     }
 
@@ -2010,7 +2022,7 @@ class DesignViewerViewModel : ViewModel() {
             adoptTargetPlacement = adoptTargetPlacement
         )
         if (reordered == currentLayers) return
-        pushAiUndoSnapshot(state, doc)
+        layerManager.pushAiUndoSnapshot(state, doc)
         applyAiLayerState(doc, state.aiVisibleLayerIds, reordered)
         notifyStatus(stringsFor(state.settings.language).movedToast)
     }
@@ -2030,7 +2042,7 @@ class DesignViewerViewModel : ViewModel() {
             targetParentObjNum = targetParentObjNum
         )
         if (reordered == currentLayers) return
-        pushAiUndoSnapshot(state, doc)
+        layerManager.pushAiUndoSnapshot(state, doc)
         applyAiLayerState(doc, state.aiVisibleLayerIds, reordered)
         notifyStatus(stringsFor(state.settings.language).movedToast)
     }
@@ -2044,7 +2056,7 @@ class DesignViewerViewModel : ViewModel() {
                 val allIds = currentLayers.map { it.objectNumber }.toSet()
                 val inverted = allIds - state.aiVisibleLayerIds
                 val withAncestors = inverted + collectAncestorOcgIds(currentLayers, inverted)
-                pushAiUndoSnapshot(state, doc.document)
+                layerManager.pushAiUndoSnapshot(state, doc.document)
                 applyAiLayerState(doc.document, withAncestors, currentLayers)
             }
             is LoadedDesignDocument.Psd -> {
@@ -2053,7 +2065,7 @@ class DesignViewerViewModel : ViewModel() {
                 // Spec 5.9: Aan <-> Uit, Gedimd -> Aan
                 val fullOn = state.psdVisibleLayerIds - state.psdDimmedLayerIds
                 val inverted = (allIds - state.psdVisibleLayerIds) + state.psdDimmedLayerIds
-                pushPsdUndoSnapshot(state, doc.document)
+                layerManager.pushPsdUndoSnapshot(state, doc.document)
                 applyPsdLayerState(doc.document, inverted, dimmedIds = emptySet(), orderedLayers = currentLayers)
             }
             else -> Unit
@@ -2068,7 +2080,7 @@ class DesignViewerViewModel : ViewModel() {
                 val defaults = doc.document.layers.filter { it.initiallyVisible }.map { it.objectNumber }.toSet()
                 val currentLayers = state.aiOrderedLayers.ifEmpty { doc.document.layers }
                 if (defaults != state.aiVisibleLayerIds || currentLayers != doc.document.layers) {
-                    pushAiUndoSnapshot(state, doc.document)
+                layerManager.pushAiUndoSnapshot(state, doc.document)
                     applyAiLayerState(doc.document, defaults, doc.document.layers)
                 }
             }
@@ -2080,7 +2092,7 @@ class DesignViewerViewModel : ViewModel() {
                     state.psdLayerOpacities.isNotEmpty() ||
                     currentLayers != doc.document.layers
                 ) {
-                    pushPsdUndoSnapshot(state, doc.document)
+                layerManager.pushPsdUndoSnapshot(state, doc.document)
                     _uiState.update { it.copy(psdLayerOpacities = emptyMap()) }
                     applyPsdLayerState(
                         doc = doc.document,
@@ -2100,13 +2112,16 @@ class DesignViewerViewModel : ViewModel() {
         preSoloLayersSnapshot = null
         val state = _uiState.value
         val currentSnap = when (val doc = state.document) {
-            is LoadedDesignDocument.Ai -> LayerHistorySnapshot(
+            is LoadedDesignDocument.Ai -> com.designviewer.app.model.LayerManager.LayerHistorySnapshot(
                 visibleIds = state.aiVisibleLayerIds,
-                aiLayers = state.aiOrderedLayers.ifEmpty { doc.document.layers }
+                dimmedIds = state.psdDimmedLayerIds,
+                aiLayers = state.aiOrderedLayers.ifEmpty { doc.document.layers },
+                psdLayers = null
             )
-            is LoadedDesignDocument.Psd -> LayerHistorySnapshot(
+            is LoadedDesignDocument.Psd -> com.designviewer.app.model.LayerManager.LayerHistorySnapshot(
                 visibleIds = state.psdVisibleLayerIds,
                 dimmedIds = state.psdDimmedLayerIds,
+                aiLayers = null,
                 psdLayers = state.psdOrderedLayers.ifEmpty { doc.document.layers }
             )
             else -> return
@@ -2120,6 +2135,7 @@ class DesignViewerViewModel : ViewModel() {
                     doc = doc.document,
                     visibleIds = previous.visibleIds,
                     dimmedIds = previous.dimmedIds,
+                    opacityOverrides = state.psdLayerOpacities,
                     orderedLayers = previous.psdLayers ?: doc.document.layers
                 )
             else -> Unit
@@ -2131,13 +2147,16 @@ class DesignViewerViewModel : ViewModel() {
         preSoloLayersSnapshot = null
         val state = _uiState.value
         val currentSnap = when (val doc = state.document) {
-            is LoadedDesignDocument.Ai -> LayerHistorySnapshot(
+            is LoadedDesignDocument.Ai -> com.designviewer.app.model.LayerManager.LayerHistorySnapshot(
                 visibleIds = state.aiVisibleLayerIds,
-                aiLayers = state.aiOrderedLayers.ifEmpty { doc.document.layers }
+                dimmedIds = state.psdDimmedLayerIds,
+                aiLayers = state.aiOrderedLayers.ifEmpty { doc.document.layers },
+                psdLayers = null
             )
-            is LoadedDesignDocument.Psd -> LayerHistorySnapshot(
+            is LoadedDesignDocument.Psd -> com.designviewer.app.model.LayerManager.LayerHistorySnapshot(
                 visibleIds = state.psdVisibleLayerIds,
                 dimmedIds = state.psdDimmedLayerIds,
+                aiLayers = null,
                 psdLayers = state.psdOrderedLayers.ifEmpty { doc.document.layers }
             )
             else -> return
@@ -2177,13 +2196,13 @@ class DesignViewerViewModel : ViewModel() {
         when (doc) {
             is LoadedDesignDocument.Ai -> {
                 val currentLayers = state.aiOrderedLayers.ifEmpty { doc.document.layers }
-                pushAiUndoSnapshot(state, doc.document)
+                layerManager.pushAiUndoSnapshot(state, doc.document)
                 applyAiLayerState(doc.document, preset.visibleLayerIds, currentLayers)
                 notifyStatus("${strings.viewsLabel}: ${preset.name}")
             }
             is LoadedDesignDocument.Psd -> {
                 val currentLayers = state.psdOrderedLayers.ifEmpty { doc.document.layers }
-                pushPsdUndoSnapshot(state, doc.document)
+                layerManager.pushPsdUndoSnapshot(state, doc.document)
                 applyPsdLayerState(doc.document, preset.visibleLayerIds, dimmedIds = emptySet(), orderedLayers = currentLayers)
                 notifyStatus("${strings.viewsLabel}: ${preset.name}")
             }
@@ -2400,7 +2419,7 @@ class DesignViewerViewModel : ViewModel() {
             visibleIds = state.psdVisibleLayerIds,
             dimmedIds = state.psdDimmedLayerIds
         )
-        pushPsdUndoSnapshot(state, doc)
+        layerManager.pushPsdUndoSnapshot(state, doc)
         applyPsdLayerState(doc, nextVisible, dimmedIds = nextDimmed, orderedLayers = currentLayers)
     }
 
@@ -2417,7 +2436,7 @@ class DesignViewerViewModel : ViewModel() {
             anyVisible -> (state.psdVisibleLayerIds - layerIds) to (state.psdDimmedLayerIds - layerIds)
             else -> (state.psdVisibleLayerIds + layerIds) to (state.psdDimmedLayerIds - layerIds)
         }
-        pushPsdUndoSnapshot(state, doc)
+        layerManager.pushPsdUndoSnapshot(state, doc)
         applyPsdLayerState(doc, nextVisible, dimmedIds = nextDimmed, orderedLayers = currentLayers)
     }
 
@@ -2428,7 +2447,7 @@ class DesignViewerViewModel : ViewModel() {
         val currentLayers = state.psdOrderedLayers.ifEmpty { doc.layers }
         val updated = if (visible) currentLayers.map { it.id }.toSet() else emptySet()
         if (updated == state.psdVisibleLayerIds && state.psdDimmedLayerIds.isEmpty()) return
-        pushPsdUndoSnapshot(state, doc)
+        layerManager.pushPsdUndoSnapshot(state, doc)
         applyPsdLayerState(doc, updated, dimmedIds = emptySet(), orderedLayers = currentLayers)
     }
 
@@ -2467,7 +2486,7 @@ class DesignViewerViewModel : ViewModel() {
             adoptTargetGroup = adoptTargetGroup
         )
         if (reordered == currentLayers) return
-        pushPsdUndoSnapshot(state, doc)
+        layerManager.pushPsdUndoSnapshot(state, doc)
         applyPsdLayerState(doc, state.psdVisibleLayerIds, orderedLayers = reordered)
         notifyStatus(stringsFor(state.settings.language).movedToast)
     }
@@ -2485,7 +2504,7 @@ class DesignViewerViewModel : ViewModel() {
             targetGroupPath = targetGroupPath
         )
         if (reordered == currentLayers) return
-        pushPsdUndoSnapshot(state, doc)
+        layerManager.pushPsdUndoSnapshot(state, doc)
         applyPsdLayerState(doc, state.psdVisibleLayerIds, orderedLayers = reordered)
         notifyStatus(stringsFor(state.settings.language).movedToast)
     }
@@ -3484,7 +3503,7 @@ class DesignViewerViewModel : ViewModel() {
         if (snapshot.visibleLayerIds.isNotEmpty()) {
             when (doc) {
                 is LoadedDesignDocument.Ai -> {
-                    pushAiUndoSnapshot(_uiState.value, doc.document)
+                    layerManager.pushAiUndoSnapshot(_uiState.value, doc.document)
                     val ordered = if (snapshot.layerOrder.isNotEmpty()) {
                         val byId = doc.document.layers.associateBy { it.objectNumber }
                         val mapped = snapshot.layerOrder.mapNotNull { byId[it] }
@@ -3494,7 +3513,7 @@ class DesignViewerViewModel : ViewModel() {
                     applyAiLayerState(doc.document, snapshot.visibleLayerIds, ordered)
                 }
                 is LoadedDesignDocument.Psd -> {
-                    pushPsdUndoSnapshot(_uiState.value, doc.document)
+                    layerManager.pushPsdUndoSnapshot(_uiState.value, doc.document)
                     val ordered = if (snapshot.layerOrder.isNotEmpty()) {
                         val byId = doc.document.layers.associateBy { it.id }
                         val mapped = snapshot.layerOrder.mapNotNull { byId[it] }

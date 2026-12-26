@@ -1,9 +1,13 @@
 package com.designviewer.app.ui.canvas
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -29,6 +33,7 @@ import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -66,7 +70,6 @@ import com.designviewer.app.ui.theme.DvType
 import com.designviewer.app.ui.theme.LocalDvColors
 import com.designviewer.app.ui.theme.LocalDvMotion
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -101,38 +104,115 @@ fun ToolRail(
         label = "toolRailIndicatorY"
     )
 
-    DvFloatingSurface(
-        shape = DvShapes.panel,
-        modifier = modifier.rejectPalmTouches(enabled = true)
-    ) {
-        Box(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(8.dp)
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    var hoveredIndex by remember { mutableStateOf<Int?>(null) }
+    var longPressedIndex by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(longPressedIndex) {
+        if (longPressedIndex != null) {
+            delay(2000L)
+            longPressedIndex = null
+        }
+    }
+    val activeTipIndex = hoveredIndex ?: longPressedIndex
+    val stepPx = with(density) { (DvSpacing.railButton + itemGap).toPx() }
+    val tipAnimY = remember { Animatable(0f) }
+    var hadActiveTip by remember { mutableStateOf(false) }
+    LaunchedEffect(activeTipIndex, motion.reduced) {
+        if (activeTipIndex != null) {
+            val targetPx = stepPx * activeTipIndex
+            if (!hadActiveTip || motion.reduced) {
+                tipAnimY.snapTo(targetPx)
+            } else {
+                tipAnimY.animateTo(targetPx, motion.snappySpring())
+            }
+            hadActiveTip = true
+        } else {
+            hadActiveTip = false
+        }
+    }
+
+    Box(modifier = modifier) {
+        DvFloatingSurface(
+            shape = DvShapes.panel,
+            modifier = Modifier.rejectPalmTouches(enabled = true)
         ) {
-            // Sliding active pill indicator behind the 5 tool buttons
             Box(
                 modifier = Modifier
-                    .offset(y = indicatorOffsetY)
-                    .size(DvSpacing.railButton)
-                    .clip(DvShapes.button)
-                    .background(colors.accentTint)
-            )
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(itemGap)
+                    .verticalScroll(scrollState)
+                    .padding(8.dp)
             ) {
-                items.forEach { (mode, icon, hintLabel) ->
-                    ToolRailItem(
-                        icon = icon,
-                        isCompareSplit = mode == CanvasToolMode.COMPARE,
-                        hintLabel = hintLabel,
-                        selected = activeTool == mode,
-                        onRightSide = onRightSide,
-                        onClick = { onSelectTool(mode) },
-                        modifier = Modifier.testTag(DvTestTags.toolRailItem(mode.name))
-                    )
+                // Sliding active pill indicator behind the tool buttons
+                Box(
+                    modifier = Modifier
+                        .offset(y = indicatorOffsetY)
+                        .size(DvSpacing.railButton)
+                        .clip(DvShapes.button)
+                        .background(colors.accentTint)
+                )
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(itemGap)
+                ) {
+                    items.forEachIndexed { index, (mode, icon, hintLabel) ->
+                        ToolRailItem(
+                            icon = icon,
+                            isCompareSplit = mode == CanvasToolMode.COMPARE,
+                            hintLabel = hintLabel,
+                            selected = activeTool == mode,
+                            onHoverChanged = { hovered ->
+                                if (hovered) {
+                                    hoveredIndex = index
+                                } else if (hoveredIndex == index) {
+                                    hoveredIndex = null
+                                }
+                            },
+                            onLongPressHint = { longPressedIndex = index },
+                            onClick = {
+                                longPressedIndex = null
+                                onSelectTool(mode)
+                            },
+                            modifier = Modifier.testTag(DvTestTags.toolRailItem(mode.name))
+                        )
+                    }
+                }
+            }
+        }
+
+        // Single shared Traveling Tooltip beside the rail on S Pen hover or long-press
+        if (activeTipIndex != null && activeTipIndex in items.indices) {
+            val tipOffsetX = with(density) { (if (onRightSide) -64.dp else 64.dp).toPx().roundToInt() }
+            val tipOffsetYPx = (with(density) { 8.dp.toPx() } + tipAnimY.value - scrollState.value).roundToInt()
+            Popup(
+                alignment = if (onRightSide) Alignment.TopEnd else Alignment.TopStart,
+                offset = IntOffset(tipOffsetX, tipOffsetYPx),
+                properties = PopupProperties(focusable = false)
+            ) {
+                DvFloatingSurface(
+                    shape = DvShapes.control,
+                    tint = colors.solid,
+                    elevation = DvElevation.floatPrimary
+                ) {
+                    AnimatedContent(
+                        targetState = items[activeTipIndex].third,
+                        transitionSpec = {
+                            if (motion.reduced) {
+                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                            } else {
+                                fadeIn(tween(motion.fastMs)) togetherWith fadeOut(tween(motion.fastMs / 2))
+                            }
+                        },
+                        label = "travelingTooltipLabel"
+                    ) { label ->
+                        Text(
+                            text = label,
+                            color = colors.text,
+                            style = DvType.label,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                        )
+                    }
                 }
             }
         }
@@ -146,26 +226,23 @@ private fun ToolRailItem(
     isCompareSplit: Boolean,
     hintLabel: String,
     selected: Boolean,
-    onRightSide: Boolean,
+    onHoverChanged: (Boolean) -> Unit,
+    onLongPressHint: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
     val motion = LocalDvMotion.current
-    val density = LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    var longPressHintVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(longPressHintVisible) {
-        if (longPressHintVisible) {
-            delay(2000L)
-            longPressHintVisible = false
-        }
+    LaunchedEffect(isHovered) {
+        onHoverChanged(isHovered)
     }
-
-    val showTooltip = isHovered || longPressHintVisible
+    DisposableEffect(Unit) {
+        onDispose { onHoverChanged(false) }
+    }
 
     val targetBg = when {
         selected -> Color.Transparent // Sliding indicator provides active accentTint
@@ -193,11 +270,8 @@ private fun ToolRailItem(
                     role = Role.Button,
                     interactionSource = interactionSource,
                     indication = null,
-                    onClick = {
-                        longPressHintVisible = false
-                        onClick()
-                    },
-                    onLongClick = { longPressHintVisible = true }
+                    onClick = onClick,
+                    onLongClick = onLongPressHint
                 )
                 .semantics { this.selected = selected }
         ) {
@@ -210,43 +284,6 @@ private fun ToolRailItem(
                     tint = tint,
                     modifier = Modifier.size(24.dp)
                 )
-            }
-        }
-
-        // Crisp floating tooltip bubble beside the rail on S Pen hover or long-press
-        if (showTooltip) {
-            val offsetX = with(density) { (if (onRightSide) -64.dp else 64.dp).toPx().roundToInt() }
-            Popup(
-                alignment = if (onRightSide) Alignment.CenterEnd else Alignment.CenterStart,
-                offset = IntOffset(offsetX, 0),
-                properties = PopupProperties(focusable = false)
-            ) {
-                val tipAlpha = remember { Animatable(if (motion.reduced) 1f else 0f) }
-                val startSlide = with(density) { (if (onRightSide) 6.dp else -6.dp).toPx() }
-                val tipSlidePx = remember { Animatable(if (motion.reduced) 0f else startSlide) }
-                LaunchedEffect(Unit) {
-                    if (!motion.reduced) {
-                        launch { tipAlpha.animateTo(1f, motion.fastTween()) }
-                        launch { tipSlidePx.animateTo(0f, motion.snappySpring()) }
-                    }
-                }
-                DvFloatingSurface(
-                    shape = DvShapes.control,
-                    tint = colors.solid,
-                    elevation = DvElevation.floatPrimary,
-                    modifier = Modifier.graphicsLayer {
-                        alpha = tipAlpha.value
-                        translationX = tipSlidePx.value
-                    }
-                ) {
-                    Text(
-                        text = hintLabel,
-                        color = colors.text,
-                        style = DvType.label,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
-                }
             }
         }
     }

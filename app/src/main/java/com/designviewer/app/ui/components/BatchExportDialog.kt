@@ -38,8 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.designviewer.app.android.BatchExportMode
 import com.designviewer.app.android.BatchExportResult
@@ -89,15 +87,13 @@ fun BatchExportDialog(
         else exportable.filter { it.formatName.equals(filterFmt, ignoreCase = true) }
     }
 
-    Dialog(
-        onDismissRequest = { if (!isRunning) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        DvAnimatedDialogSurface(
-            modifier = Modifier
-                .padding(24.dp)
-                .widthIn(min = 360.dp, max = 660.dp)
-        ) {
+    DvFastExitDialog(
+        onDismissRequest = onDismiss,
+        canDismiss = !isRunning,
+        surfaceModifier = Modifier
+            .padding(24.dp)
+            .widthIn(min = 360.dp, max = 660.dp)
+    ) { requestDismiss ->
             Column(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier
@@ -130,7 +126,7 @@ fun BatchExportDialog(
                         contentDescription = strings.close,
                         size = DvIconButtonSize.COMPACT,
                         enabled = !isRunning,
-                        onClick = onDismiss
+                        onClick = { if (!isRunning) requestDismiss() }
                     )
                 }
 
@@ -262,6 +258,7 @@ fun BatchExportDialog(
                         text = "${strings.batchStartBtn} (${selectedEntries.size})",
                         leadingIcon = Icons.Default.Download,
                         primary = true,
+                        isLoading = isRunning,
                         enabled = !isRunning && selectedEntries.isNotEmpty(),
                         onClick = {
                             isRunning = true
@@ -271,13 +268,16 @@ fun BatchExportDialog(
                             val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
                             scope.launch {
                                 val r = withContext(Dispatchers.IO) {
-                                    BatchExporter.exportDocuments(context, selectedEntries, mode) { done, tot, nm ->
+                                    val result = BatchExporter.exportDocuments(context, selectedEntries, mode) { done, tot, nm ->
                                         mainHandler.post {
                                             progressDone = done
                                             progressTotal = tot
                                             progressName = nm
                                         }
                                     }
+                                    // Cleanup temporary files after export completes
+                                    BatchExporter.cleanupTempFiles(context)
+                                    result
                                 }
                                 isRunning = false
                                 result = r
@@ -286,7 +286,6 @@ fun BatchExportDialog(
                     )
                 }
             }
-        }
     }
 }
 

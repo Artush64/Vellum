@@ -42,10 +42,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.designviewer.app.model.DocumentReviewBundle
-import com.designviewer.app.ui.components.DvAnimatedDialogSurface
+import com.designviewer.app.ui.components.DvFastExitDialog
 import com.designviewer.app.ui.components.DvIconButton
 import com.designviewer.app.ui.components.DvIconButtonSize
 import com.designviewer.app.ui.i18n.LocalStrings
@@ -71,15 +69,12 @@ fun PageNavigatorDialog(
     val strings = LocalStrings.current
     val pages = (0 until totalPages).toList()
 
-    Dialog(
+    DvFastExitDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        DvAnimatedDialogSurface(
-            modifier = Modifier
-                .padding(24.dp)
-                .widthIn(min = 420.dp, max = 820.dp)
-        ) {
+        surfaceModifier = Modifier
+            .padding(24.dp)
+            .widthIn(min = 420.dp, max = 820.dp)
+    ) { requestDismiss ->
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -99,7 +94,7 @@ fun PageNavigatorDialog(
                         icon = Icons.Default.Close,
                         contentDescription = strings.close,
                         size = DvIconButtonSize.COMPACT,
-                        onClick = onDismiss
+                        onClick = requestDismiss
                     )
                 }
 
@@ -133,7 +128,7 @@ fun PageNavigatorDialog(
                                 )
                                 .clickable(role = Role.Button) {
                                     onSelectPage(pageIdx)
-                                    onDismiss()
+                                    requestDismiss()
                                 }
                                 .padding(8.dp)
                         ) {
@@ -201,6 +196,5 @@ fun PageNavigatorDialog(
                     }
                 }
             }
-        }
     }
 }

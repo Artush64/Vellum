@@ -3,6 +3,7 @@ package com.designviewer.app.ui.layers
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -769,6 +770,16 @@ fun FloatingLayersPanel(
                             val isDragging = draggingKey == item.key
                             val showTopLine = dropTarget?.targetKey == item.key && dropTarget?.placeAfter == false
                             val showBottomLine = dropTarget?.targetKey == item.key && dropTarget?.placeAfter == true
+                            val gapAbove by animateDpAsState(
+                                targetValue = if (showTopLine && !motion.reduced) 8.dp else 0.dp,
+                                animationSpec = motion.snappySpring(),
+                                label = "layerGapAbove"
+                            )
+                            val gapBelow by animateDpAsState(
+                                targetValue = if (showBottomLine && !motion.reduced) 8.dp else 0.dp,
+                                animationSpec = motion.snappySpring(),
+                                label = "layerGapBelow"
+                            )
 
                             Column(
                                 modifier = Modifier
@@ -784,9 +795,12 @@ fun FloatingLayersPanel(
                                     Spacer(modifier = Modifier.height(8.dp))
                                 }
 
-                                // Crisp accent drag insertion line (top)
+                                // Crisp accent drag insertion line + gap opening (top)
                                 if (showTopLine) {
                                     DragInsertionLine(accentColor = colors.accent)
+                                }
+                                if (gapAbove > 0.dp) {
+                                    Spacer(modifier = Modifier.height(gapAbove))
                                 }
 
                                 DvLayerRow(
@@ -839,7 +853,10 @@ fun FloatingLayersPanel(
                                     )
                                 }
 
-                                // Crisp accent drag insertion line (bottom)
+                                // Crisp accent drag insertion line + gap opening (bottom)
+                                if (gapBelow > 0.dp) {
+                                    Spacer(modifier = Modifier.height(gapBelow))
+                                }
                                 if (showBottomLine) {
                                     DragInsertionLine(accentColor = colors.accent)
                                 }

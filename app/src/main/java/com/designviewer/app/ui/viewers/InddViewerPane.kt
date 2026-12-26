@@ -72,6 +72,7 @@ import com.designviewer.app.ui.components.DvSegmented
 import com.designviewer.app.ui.components.DvTextButton
 import com.designviewer.app.ui.components.ZoomableCanvas
 import com.designviewer.app.ui.i18n.LocalStrings
+import com.designviewer.app.ui.motion.blurredPageSlide
 import com.designviewer.app.ui.theme.DvElevation
 import com.designviewer.app.ui.theme.DvShapes
 import com.designviewer.app.ui.theme.DvSpacing
@@ -182,7 +183,9 @@ fun InddViewerPane(
             onEyedropperSample = onEyedropperSample,
             onCompareSplitChanged = onCompareSplitChanged,
             onSingleTapCanvas = onSingleTapCanvas,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .blurredPageSlide(pageKey = currentPageIndex),
             emptyPlaceholder = {
                 DvFloatingSurface(
                     shape = DvShapes.panel,

@@ -3,7 +3,12 @@ package com.designviewer.app.ui.home
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -68,10 +73,11 @@ import com.designviewer.app.model.AppLanguage
 import com.designviewer.app.model.DesignFormat
 import com.designviewer.app.ui.components.DvFilenameText
 import com.designviewer.app.ui.components.DvIconButton
-import com.designviewer.app.ui.components.DvFilenameText
 import com.designviewer.app.ui.components.DvIconButtonSize
 import com.designviewer.app.ui.components.DvMenuContainer
 import com.designviewer.app.ui.components.DvTextButton
+import com.designviewer.app.ui.motion.bendingCardPress
+import com.designviewer.app.ui.motion.revealAnchor
 import com.designviewer.app.ui.components.FormatMiniIcon
 import com.designviewer.app.ui.components.ProgramLogoBadge
 import com.designviewer.app.ui.components.shortFormatCode
@@ -166,6 +172,7 @@ fun HomeGalleryCard(
     onOpen: () -> Unit,
     onTogglePin: () -> Unit,
     onRemove: () -> Unit,
+    onRevealOrigin: (Offset) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
@@ -176,6 +183,7 @@ fun HomeGalleryCard(
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isPressed by interactionSource.collectIsPressedAsState()
     var menuOpen by remember { mutableStateOf(false) }
+    val anchorCenter = remember { object { var value = Offset.Unspecified } }
 
     val pressScale by animateFloatAsState(
         targetValue = if (isPressed) 0.985f else 1f,
@@ -206,6 +214,8 @@ fun HomeGalleryCard(
 
     Column(
         modifier = modifier
+            .revealAnchor { anchorCenter.value = it }
+            .bendingCardPress(isPressed = isPressed)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
@@ -223,7 +233,10 @@ fun HomeGalleryCard(
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onOpen,
+                onClick = {
+                    onRevealOrigin(anchorCenter.value)
+                    onOpen()
+                },
                 onLongClick = { menuOpen = true }
             )
     ) {
@@ -237,7 +250,11 @@ fun HomeGalleryCard(
                 .padding(if (imageBitmap != null) 8.dp else 0.dp)
         ) {
             // Calm drafting micro-grid placeholder underneath, thumbnail crossfades cleanly on load
-            ThumbnailGridPlaceholder(isDark = colors.isDark, modifier = Modifier.fillMaxSize())
+            ThumbnailGridPlaceholder(
+                isDark = colors.isDark,
+                isLoadingPulse = imageBitmap == null,
+                modifier = Modifier.fillMaxSize()
+            )
             if (imageBitmap == null) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -359,6 +376,7 @@ fun HomeCompactListRow(
     onOpen: () -> Unit,
     onTogglePin: () -> Unit,
     onRemove: () -> Unit,
+    onRevealOrigin: (Offset) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDvColors.current
@@ -369,6 +387,7 @@ fun HomeCompactListRow(
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isPressed by interactionSource.collectIsPressedAsState()
     var menuOpen by remember { mutableStateOf(false) }
+    val anchorCenter = remember { object { var value = Offset.Unspecified } }
 
     val pressScale by animateFloatAsState(
         targetValue = if (isPressed) 0.99f else 1f,
@@ -396,6 +415,7 @@ fun HomeCompactListRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
+            .revealAnchor { anchorCenter.value = it }
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
@@ -407,7 +427,10 @@ fun HomeCompactListRow(
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onOpen,
+                onClick = {
+                    onRevealOrigin(anchorCenter.value)
+                    onOpen()
+                },
                 onLongClick = { menuOpen = true }
             )
             .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp)
@@ -567,10 +590,27 @@ private fun FormatPillBadge(
 @Composable
 private fun ThumbnailGridPlaceholder(
     isDark: Boolean,
+    isLoadingPulse: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val reducedMotion = LocalDvMotion.current.reduced
+    val pulseAlpha = if (isLoadingPulse && !reducedMotion) {
+        val transition = rememberInfiniteTransition(label = "thumbSkeletonPulse")
+        transition.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 0.95f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "thumbSkeletonAlpha"
+        ).value
+    } else {
+        1f
+    }
     Canvas(modifier = modifier) {
-        val gridColor = if (isDark) Color(0x0DFFFFFF) else Color(0x0F14181F)
+        val base = if (isDark) Color(0x0DFFFFFF) else Color(0x0F14181F)
+        val gridColor = base.copy(alpha = base.alpha * pulseAlpha)
         val step = 18.dp.toPx()
         var x = step
         while (x < size.width) {

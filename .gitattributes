@@ -1,0 +1,9 @@
+test_samples/*.ai binary
+test_samples/*.pdf binary
+test_samples/*.psd binary
+test_samples/*.indd binary
+test_samples/*.idml binary
+test_samples/*.obj binary
+test_samples/*.stl binary
+test_samples/*.glb binary
+test_samples/*.dae binary

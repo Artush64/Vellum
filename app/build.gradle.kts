@@ -24,6 +24,11 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Limit resource configurations to avoid Windows MAX_PATH issues with long locale paths
+        // Vellum only supports Dutch and English (default)
+        resourceConfigurations.add("en")
+        resourceConfigurations.add("nl")
     }
 
     signingConfigs {
