@@ -99,6 +99,8 @@ class MeasureManager(
         _calibration = calibration
         _detectedScaleBar = null
         
+        // Note: MeasureManager uses fileName for backward compatibility
+        // New code should pass docId directly to appPreferences?.saveCalibrationForDocId(docId, calibration)
         if (fileName != null) {
             appPreferences?.saveCalibrationForFile(fileName, calibration)
         }

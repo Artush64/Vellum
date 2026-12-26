@@ -585,7 +585,7 @@ class DesignViewerViewModel : ViewModel() {
                     fileSizeBytes = fileSizeBytes
                 ) ?: _uiState.value.recentFiles
                 val presets = appPrefs?.getPresetsForFile(loaded.fileName) ?: emptyList()
-                val savedCalibration = appPrefs?.getCalibrationForFile(loaded.fileName)
+                val savedCalibration = appPrefs?.getCalibrationForDocId(docId)
                 val savedAnnotations = withContext(Dispatchers.IO) {
                     annotationStore?.loadForDocument(docId, loaded.fileName, 0).orEmpty()
                 }
@@ -1708,8 +1708,9 @@ class DesignViewerViewModel : ViewModel() {
     fun setCalibration(calibration: ScaleCalibration) {
         val state = _uiState.value
         val docName = state.document?.fileName
-        if (docName != null) {
-            appPrefs?.saveCalibrationForFile(docName, calibration)
+        val docId = state.currentDocId.ifBlank { docName }
+        if (docId != null) {
+            appPrefs?.saveCalibrationForDocId(docId, calibration)
         }
         val strings = stringsFor(state.settings.language)
         val toast = calibration.scaleRatio?.let { ratio ->
@@ -1759,7 +1760,8 @@ class DesignViewerViewModel : ViewModel() {
             val ratio = hints.scaleRatio ?: return@launch
             val cal = ToolMath.calibrationFromRatio(widthPt, ratio) ?: return@launch
             if (_uiState.value.document === doc && _uiState.value.calibration == null) {
-                appPrefs?.saveCalibrationForFile(doc.fileName, cal)
+                val docId = _uiState.value.currentDocId.ifBlank { doc.fileName }
+                appPrefs?.saveCalibrationForDocId(docId, cal)
                 _uiState.update { it.copy(calibration = cal) }
             }
         }
@@ -1849,7 +1851,8 @@ class DesignViewerViewModel : ViewModel() {
                             }
                         }
                         if (autoCal != null) {
-                            appPrefs?.saveCalibrationForFile(doc.fileName, autoCal)
+                            val docId = state.currentDocId.ifBlank { doc.fileName }
+                            appPrefs?.saveCalibrationForDocId(docId, autoCal)
                         }
                         val toastMsg = if (ratioCal != null && hints?.scaleRatio != null) {
                             strings.scaleRatioDetectedFormat.format(hints.scaleRatio)
@@ -1871,7 +1874,8 @@ class DesignViewerViewModel : ViewModel() {
                     }
 
                     ratioCal != null && hints?.scaleRatio != null -> {
-                        appPrefs?.saveCalibrationForFile(doc.fileName, ratioCal)
+                        val docId = state.currentDocId.ifBlank { doc.fileName }
+                        appPrefs?.saveCalibrationForDocId(docId, ratioCal)
                         _uiState.update {
                             it.copy(
                                 isDetectingScale = false,

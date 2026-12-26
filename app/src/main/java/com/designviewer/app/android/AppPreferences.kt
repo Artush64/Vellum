@@ -287,10 +287,10 @@ class AppPreferences(context: Context) {
         prefs.edit().putString(KEY_PRESETS_PREFIX + fileName, arr.toString()).apply()
     }
 
-    // ---- Per-Document Scale Calibration ----
+    // ---- Per-Document Scale Calibration (docId-based) ----
 
-    fun getCalibrationForFile(fileName: String): ScaleCalibration? {
-        val raw = prefs.getString(KEY_CALIBRATION_PREFIX + fileName, null) ?: return null
+    fun getCalibrationForDocId(docId: String): ScaleCalibration? {
+        val raw = prefs.getString(KEY_CALIBRATION_PREFIX + docId, null) ?: return null
         return runCatching {
             val obj = JSONObject(raw)
             val normPerUnit = obj.getDouble("normPerUnit").toFloat()
@@ -304,8 +304,8 @@ class AppPreferences(context: Context) {
         }.getOrNull()
     }
 
-    fun saveCalibrationForFile(fileName: String, calibration: ScaleCalibration?) {
-        val key = KEY_CALIBRATION_PREFIX + fileName
+    fun saveCalibrationForDocId(docId: String, calibration: ScaleCalibration?) {
+        val key = KEY_CALIBRATION_PREFIX + docId
         if (calibration == null) {
             prefs.edit().remove(key).apply()
             return
@@ -317,6 +317,15 @@ class AppPreferences(context: Context) {
             calibration.sourceLabel?.let { put("source", it) }
         }
         prefs.edit().putString(key, obj.toString()).apply()
+    }
+
+    // Legacy: Keep for backward compatibility during migration
+    fun getCalibrationForFile(fileName: String): ScaleCalibration? {
+        return getCalibrationForDocId(fileName)
+    }
+
+    fun saveCalibrationForFile(fileName: String, calibration: ScaleCalibration?) {
+        saveCalibrationForDocId(fileName, calibration)
     }
 
     companion object {
