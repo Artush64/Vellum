@@ -13,6 +13,8 @@ import com.designviewer.app.model.SavedMeasurement
 import com.designviewer.app.model.TakeoffCategory
 import com.designviewer.app.model.TakeoffMarker
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.channels.FileChannel
 import java.util.Locale
 
 /**
@@ -302,10 +304,22 @@ class ProjectDataStore private constructor(
                 if (!dir.exists()) dir.mkdirs()
                 val tmp = File.createTempFile("proj_", ".tmp", dir)
                 try {
-                    tmp.writeText(serialize(bundle), Charsets.UTF_8)
+                    // Write to temp file with fsync for durability
+                    FileOutputStream(tmp).use { fos ->
+                        fos.channel.use { channel ->
+                            fos.write(serialize(bundle).encodeToByteArray())
+                            channel.force(true) // fsync - ensures data is written to disk
+                        }
+                    }
                     if (file.exists()) file.delete()
                     if (!tmp.renameTo(file)) {
-                        file.writeText(serialize(bundle), Charsets.UTF_8)
+                        // Fallback: write directly to target file with fsync
+                        FileOutputStream(file).use { fos ->
+                            fos.channel.use { channel ->
+                                fos.write(serialize(bundle).encodeToByteArray())
+                                channel.force(true) // fsync
+                            }
+                        }
                     }
                 } finally {
                     tmp.delete()
