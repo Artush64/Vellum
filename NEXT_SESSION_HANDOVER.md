@@ -21,5 +21,5 @@
 ## Remaining Manual / Standby Steps
 
 1. **Manual visual/input checks (when testing interactively on the tablet):** single `VellumIntro` logo flight, tap-origin `RevealOverlay` + Bending Photo Zoom, Blurred Page Slide, S Pen hover traveling tooltip, magnetic slider haptics, toggle squash, layer gap-opening drag-and-drop, TalkBack, and reduced motion.
-2. **Release signing:** run `assembleRelease` / `bundleRelease` from the main repo once authorized to merge/commit these changes (keystore stays out of worktree).
-3. **Optional commit/merge:** review `git diff` in `vellum_phase_zero_investigation` before authorizing commit or reconciliation with `engineering/autonomous-master-execution`.
+2. **Release signing & tablet push (COMPLETE):** Merged `vellum_phase_zero_investigation` (`4f6cc56`) into `engineering/autonomous-master-execution`, built signed `release_dist/Vellum-v1.0.0-release.apk` (2.38 MB, `apksigner` exit 0) and `release_dist/Vellum-v1.0.0-playstore.aab` (5.30 MB, `jarsigner` exit 0), pushed APK to `/sdcard/Download/Vellum-v1.0.0-release.apk`, and verified cold launch PID **`12172`** with empty crash logcat.
+3. **Remote push / merge to `main`:** Not performed; ready whenever you want to push or open a PR.

@@ -16,7 +16,7 @@
 | Debug Build (`assembleDebug`) | ✅ PASS | `BUILD SUCCESSFUL in 5m 15s` (combined with `testDebugUnitTest`) |
 | Static `!!` scan (`app/src/main/java/**/*.kt`) | ✅ PASS | **0 matches** (pre-existing `MeasureManager.kt:59` resolved) |
 | `VellumIntro` count | ✅ PASS | Exactly **1 declaration** (`VellumTransitions.kt:123`) and **1 invocation** (`DesignViewerApp.kt:357`) |
-| Signed Release Build (`assembleRelease` / `bundleRelease`) | ⏭️ DEFERRED | `keystore.properties` and `keystore/vellum-release.jks` are gitignored in main repo; no secrets copied into worktree |
+| Signed Release Build (`assembleRelease` / `bundleRelease`) | ✅ PASS | APK **2.38 MB** (`2,498,234` B), AAB **5.30 MB** (`5,553,145` B); `apksigner` exit **0**, `jarsigner` exit **0**; pushed to `/sdcard/Download/Vellum-v1.0.0-release.apk`, cold launch PID **`12172`**, crash logcat empty |
 
 ---
 
