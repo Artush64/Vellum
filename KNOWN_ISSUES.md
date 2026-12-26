@@ -1,7 +1,7 @@
 # Vellum — Known Issues & Technical Debt
 
 **Date:** 2026-12-26  
-**Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
+**Repository:** `https://github.com/Artush64/Vellum`  
 **Active Branch:** `engineering/autonomous-master-execution`  
 **Current Commit:** `262a191`
 
@@ -87,7 +87,7 @@
 | Static analysis | ✅ 0 `!!` assertions | Verified across `app/src/main/java` |
 | `assembleDebug` | ✅ BUILD SUCCESSFUL | Verified |
 | `assembleRelease` + `bundleRelease` | ✅ BUILD SUCCESSFUL | Signed with Vellum release keystore (`apksigner` & `jarsigner` exit 0) |
-| Physical device test | ✅ Verified (`R5GLB2DYTLJ`) | Cold launch PID `12172`, 0 crashes, 0.32% janky, 0 missed vsyncs |
+| Physical device test | ✅ Verified (Galaxy Tab S10+) | Cold launch PID `12172`, 0 crashes, 0.32% janky, 0 missed vsyncs |
 
 ---
 

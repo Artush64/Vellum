@@ -181,7 +181,7 @@ Building locally requires **macOS**, **Xcode**, and **XcodeGen** (`iosApp/projec
 | **Android JVM Unit Tests** | ✅ Passing | **184 / 184 tests across 31 suites** (`testDebugUnitTest`), covering parsers, math, motion primitives, security hardening, and EN/NL string parity. |
 | **Static Safety Check** | ✅ Passing | **0 `!!` assertions** in `app/src/main/java` (enforced by [`android-ci.yml`](.github/workflows/android-ci.yml)). |
 | **Signed Release Build** | ✅ Verified | R8-minified APK (`2.38 MB`, `apksigner` exit 0) & AAB (`5.30 MB`, `jarsigner` exit 0). |
-| **Physical Tablet Launch** | ✅ Verified | Cold launch verified on Samsung Galaxy Tab S10+ (`R5GLB2DYTLJ`) with **0 crashes**, **0.32% jank**, and **0 missed vsyncs**. |
+| **Physical Tablet Launch** | ✅ Verified | Cold launch verified on Samsung Galaxy Tab S10+ with **0 crashes**, **0.32% jank**, and **0 missed vsyncs**. |
 | **iPadOS CI** | ✅ Configured | `xcodegen generate`, `VellumTests` (`KeychainTransactionTests`, `SvgSecurityTests`), and unsigned Release build. |
 
 *Pending manual hardware checks:* physical S Pen feel/latency tuning, live end-to-end Archicad + Tapir Wi-Fi streaming, very large real-world CAD sheets, and physical iPad runtime testing.

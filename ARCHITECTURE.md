@@ -1,7 +1,7 @@
 # Vellum — Architecture Overview
 
 **Date:** 2026-12-26  
-**Repository:** `C:\Users\artus\.gemini\antigravity\scratch\Vellum`  
+**Repository:** `https://github.com/Artush64/Vellum`  
 **Active Branch:** `engineering/autonomous-master-execution`  
 **Current Commit:** `f41f77d` (UI Motion Phases 0–6 + 12/12 review fixes + K-005/K-006 splits)
 
